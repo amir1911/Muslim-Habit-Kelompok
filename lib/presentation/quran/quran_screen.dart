@@ -26,6 +26,25 @@ class QuranScreen extends StatefulWidget {
 
 class _QuranScreenState extends State<QuranScreen> {
   bool _showJuzView = false;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final existing = context.read<QuranProvider>().searchQuery;
+      if (existing.isNotEmpty) {
+        _searchController.text = existing;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,24 +95,34 @@ class _QuranScreenState extends State<QuranScreen> {
                     ),
 
                     if (quranProv.selectedTabIndex == 0) ...[
-                      // Recent Reading Card (Sederhana & Pendek)
+                      // Kolom Pencarian Surah (di bawah tab Baca/Belajar/Bookmark, sebelum Recent)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                          child: _buildRecentCard(context, quranProv),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: _buildSearchField(quranProv),
                         ),
                       ),
 
-                      // Section Title: Daftar Surat & Dropdown Tampilan
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: _buildDaftarSuratHeader(quranProv),
+                      if (quranProv.searchQuery.trim().isEmpty) ...[
+                        // Recent Reading Card (Sederhana & Pendek)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                            child: _buildRecentCard(context, quranProv),
+                          ),
                         ),
-                      ),
 
-                      // Daftar List Surat atau Juz
-                      if (_showJuzView)
+                        // Section Title: Daftar Surat & Dropdown Tampilan
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: _buildDaftarSuratHeader(quranProv),
+                          ),
+                        ),
+                      ],
+
+                      // Daftar List Surat (selalu tampil saat pencarian aktif) atau Juz
+                      if (_showJuzView && quranProv.searchQuery.trim().isEmpty)
                         _buildJuzListSliver(context)
                       else
                         _buildSurahListSliver(context, quranProv),
@@ -216,6 +245,64 @@ class _QuranScreenState extends State<QuranScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ────────────── SEARCH FIELD SURAH ──────────────
+  Widget _buildSearchField(QuranProvider quranProv) {
+    final hasQuery = quranProv.searchQuery.isNotEmpty;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasQuery ? const Color(0xFF518427) : const Color(0xFFE2E7D8),
+          width: hasQuery ? 1.3 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: quranProv.searchSurah,
+        textInputAction: TextInputAction.search,
+        style: GoogleFonts.inter(
+          fontSize: 13.5,
+          color: const Color(0xFF1E3710),
+        ),
+        decoration: InputDecoration(
+          hintText: 'Cari nama surah atau nomor surah...',
+          hintStyle: GoogleFonts.inter(
+            fontSize: 13,
+            color: const Color(0xFF8C9782),
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: Color(0xFF518427),
+            size: 21,
+          ),
+          suffixIcon: hasQuery
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Color(0xFF7A8B6E),
+                    size: 19,
+                  ),
+                  onPressed: () {
+                    _searchController.clear();
+                    quranProv.searchSurah('');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        ),
       ),
     );
   }
@@ -585,9 +672,20 @@ class _QuranScreenState extends State<QuranScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Center(
-            child: Text(
-              'Surat tidak ditemukan.',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.search_off_rounded, size: 40, color: Colors.grey[400]),
+                const SizedBox(height: 8),
+                Text(
+                  'Surah tidak ditemukan',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -79,9 +79,41 @@ class SurahItem {
         'name_id': nameId,
         'translation': translation,
         'number_of_verses': numberOfAyahs,
-        'revelation': revelation,
-        'audio_url': audioUrl,
-      };
+      'revelation': revelation,
+      'audio_url': audioUrl,
+    };
+
+  /// Mencocokkan surah dengan kata kunci pencarian (nama latin, nama ID, arti, nomor, atau tulisan Arab)
+  bool matchesQuery(String rawQuery) {
+    final trimmed = rawQuery.trim();
+    if (trimmed.isEmpty) return true;
+
+    final qLower = trimmed.toLowerCase();
+    final qNorm = _normalizeLatin(qLower);
+
+    if (number.toString() == qLower) return true;
+    if (nameArabic.isNotEmpty && nameArabic.contains(trimmed)) return true;
+
+    if (nameLatin.toLowerCase().contains(qLower) ||
+        nameId.toLowerCase().contains(qLower) ||
+        translation.toLowerCase().contains(qLower)) {
+      return true;
+    }
+
+    if (qNorm.isNotEmpty &&
+        (_normalizeLatin(nameLatin).contains(qNorm) ||
+            _normalizeLatin(nameId).contains(qNorm))) {
+      return true;
+    }
+
+    return false;
+  }
+
+  static String _normalizeLatin(String input) {
+    return input
+        .toLowerCase()
+        .replaceAll(RegExp(r"[-'\s`\u2019]"), '');
+  }
 
   /// Fallback static metadata for popular surahs
   static List<SurahItem> get fallbackSurahList => [

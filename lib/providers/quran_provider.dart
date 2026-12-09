@@ -60,17 +60,13 @@ class QuranProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  List<SurahItem> get allSurahListUnfiltered => List.unmodifiable(_allSurahs);
+
   List<SurahItem> get surahList {
     if (_searchQuery.trim().isEmpty) {
       return _allSurahs;
     }
-    final q = _searchQuery.toLowerCase().trim();
-    return _allSurahs.where((s) {
-      return s.nameLatin.toLowerCase().contains(q) ||
-          s.nameId.toLowerCase().contains(q) ||
-          s.translation.toLowerCase().contains(q) ||
-          s.number.toString() == q;
-    }).toList();
+    return _allSurahs.where((s) => s.matchesQuery(_searchQuery)).toList();
   }
 
   bool get isLoadingSurahs => _isLoadingSurahs;
