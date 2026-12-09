@@ -22,6 +22,10 @@ class _HafalanSurahListScreenState extends State<HafalanSurahListScreen> {
   // Filter tab aktif: 0: Semua / Untuk Dihafalkan, 1: Memerlukan Latihan, 2: Sudah Dikuasai
   int _selectedFilter = 0;
 
+  // Pencarian surah target hafalan
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   // Cache record hafalan per surah { surahNumber: { ayahNumber: AyahHafalanRecord } }
   Map<int, Map<int, AyahHafalanRecord>> _hafalanCache = {};
   bool _isLoadingRecords = true;
@@ -34,6 +38,12 @@ class _HafalanSurahListScreenState extends State<HafalanSurahListScreen> {
   void initState() {
     super.initState();
     _loadAllProgress();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAllProgress() async {
@@ -93,9 +103,27 @@ class _HafalanSurahListScreenState extends State<HafalanSurahListScreen> {
   @override
   Widget build(BuildContext context) {
     final quranProv = context.watch<QuranProvider>();
-    final surahList = quranProv.surahList.isNotEmpty
-        ? quranProv.surahList
+    final allSurahs = quranProv.allSurahListUnfiltered.isNotEmpty
+        ? quranProv.allSurahListUnfiltered
         : SurahItem.fallbackSurahList;
+
+    // Gabungkan filter status hafalan + kata kunci pencarian
+    final filteredSurahs = allSurahs.where((surah) {
+      if (!_matchesQuery(surah)) return false;
+
+      final surahRecords = _hafalanCache[surah.number] ?? {};
+      if (_selectedFilter == 1) {
+        return surahRecords.values.any(
+          (r) => r.status == HafalanStatus.memerlukanLatihan,
+        );
+      }
+      if (_selectedFilter == 2) {
+        return surahRecords.values.any(
+          (r) => r.status == HafalanStatus.sudahDikuasai,
+        );
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F8F2),
@@ -121,31 +149,131 @@ class _HafalanSurahListScreenState extends State<HafalanSurahListScreen> {
       body: Column(
         children: [
           // ── 1. KARTU LANJUTKAN HAFALAN TERAKHIR ──
-          _buildRecentResumeCard(surahList),
+          _buildRecentResumeCard(allSurahs),
 
-          // ── 2. FILTER STATUS CHIPS (Untuk Dihafalkan, Perlu Latihan, Sudah Dikuasai) ──
+          // ── 2. FILTER STATUS CHIPS (Semua Ayat, Perlu Latihan, Sudah Dikuasai) ──
           _buildFilterChips(),
 
-          // ── 3. DAFTAR SURAH ACCORDION BESERTA TOMBOL AYAT ──
+          // ── 3. KOLOM PENCARIAN SURAH HAFALAN ──
+          _buildSearchField(),
+
+          // ── 4. DAFTAR SURAH ACCORDION BESERTA TOMBOL AYAT ──
           Expanded(
-            child: _isLoadingRecords && surahList.isEmpty
+            child: _isLoadingRecords && allSurahs.isEmpty
                 ? const Center(
                     child: CircularProgressIndicator(color: Color(0xFF518427)),
                   )
-                : ListView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).padding.bottom + 24),
-                    itemCount: surahList.length,
-                    itemBuilder: (context, index) {
-                      final surah = surahList[index];
-                      final isExpanded = _expandedSurahs.contains(surah.number);
-                      final surahRecords = _hafalanCache[surah.number] ?? {};
+                : filteredSurahs.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.search_off_rounded,
+                                size: 42,
+                                color: Colors.grey[400],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Surah tidak ditemukan',
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        physics: const BouncingScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          8,
+                          16,
+                          MediaQuery.of(context).padding.bottom + 24,
+                        ),
+                        itemCount: filteredSurahs.length,
+                        itemBuilder: (context, index) {
+                          final surah = filteredSurahs[index];
+                          final isExpanded = _expandedSurahs.contains(surah.number);
+                          final surahRecords = _hafalanCache[surah.number] ?? {};
 
-                      return _buildSurahAccordionItem(surah, isExpanded, surahRecords);
-                    },
-                  ),
+                          return _buildSurahAccordionItem(
+                            surah,
+                            isExpanded,
+                            surahRecords,
+                          );
+                        },
+                      ),
           ),
         ],
+      ),
+    );
+  }
+
+  bool _matchesQuery(SurahItem surah) => surah.matchesQuery(_searchQuery);
+
+  Widget _buildSearchField() {
+    final hasQuery = _searchQuery.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: hasQuery ? const Color(0xFF518427) : const Color(0xFFE0E5D8),
+            width: hasQuery ? 1.3 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.025),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (val) => setState(() => _searchQuery = val),
+          textInputAction: TextInputAction.search,
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            color: const Color(0xFF1E3710),
+          ),
+          decoration: InputDecoration(
+            hintText: 'Cari surah yang ingin dihafal...',
+            hintStyle: GoogleFonts.inter(
+              fontSize: 13,
+              color: const Color(0xFF8C9782),
+            ),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: Color(0xFF518427),
+              size: 21,
+            ),
+            suffixIcon: hasQuery
+                ? IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFF7A8B6E),
+                      size: 19,
+                    ),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+        ),
       ),
     );
   }
