@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/fasting_plan.dart';
+import '../models/puasa_api_model.dart';
 import '../services/fasting_service.dart';
+import '../services/fasting_api_service.dart';
 import '../services/fasting_alarm_service.dart';
 import '../services/smart_notification_service.dart';
 import '../services/habit_progress_service.dart';
@@ -8,6 +10,7 @@ import 'prayer_time_provider.dart';
 
 class FastingProvider extends ChangeNotifier {
   final FastingService _fastingService;
+  final FastingApiService _apiService = FastingApiService();
   final FastingAlarmService _alarmService = FastingAlarmService();
   PrayerTimeProvider? _prayerProvider;
 
@@ -15,6 +18,11 @@ class FastingProvider extends ChangeNotifier {
   FastingAlarmConfig _alarmConfig = const FastingAlarmConfig();
   DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isLoading = true;
+
+  // Data dari API Kalender & Puasa
+  KalenderHariIniData? _todayApiData;
+  List<JadwalPuasaDayItem> _apiJadwalPuasa = [];
+  bool _isApiLoading = false;
 
   FastingProvider({FastingService? fastingService})
       : _fastingService = fastingService ?? FastingService() {
@@ -29,6 +37,9 @@ class FastingProvider extends ChangeNotifier {
   FastingAlarmConfig get alarmConfig => _alarmConfig;
   DateTime get currentMonth => _currentMonth;
   bool get isLoading => _isLoading;
+  bool get isApiLoading => _isApiLoading;
+  KalenderHariIniData? get todayApiData => _todayApiData;
+  List<JadwalPuasaDayItem> get apiJadwalPuasa => List.unmodifiable(_apiJadwalPuasa);
 
   Future<void> loadData() async {
     _isLoading = true;
@@ -40,21 +51,75 @@ class FastingProvider extends ChangeNotifier {
     notifyListeners();
 
     _syncAlarms();
+    await loadApiData();
+  }
+
+  /// Memuat data dari API hari-ini dan jadwal puasa bulan ini
+  Future<void> loadApiData() async {
+    _isApiLoading = true;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait([
+        _apiService.getHariIni(),
+        _apiService.getJadwalPuasaBulan(_currentMonth.month, _currentMonth.year),
+      ]);
+
+      _todayApiData = results[0] as KalenderHariIniData?;
+      _apiJadwalPuasa = results[1] as List<JadwalPuasaDayItem>;
+    } catch (e) {
+      debugPrint('[FastingProvider] Error loadApiData: $e');
+    } finally {
+      _isApiLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Memuat jadwal puasa saat bulan berganti
+  Future<void> _fetchMonthApi() async {
+    _isApiLoading = true;
+    notifyListeners();
+
+    try {
+      _apiJadwalPuasa = await _apiService.getJadwalPuasaBulan(
+        _currentMonth.month,
+        _currentMonth.year,
+      );
+    } catch (e) {
+      debugPrint('[FastingProvider] Error fetching month api: $e');
+    } finally {
+      _isApiLoading = false;
+      notifyListeners();
+    }
   }
 
   void setMonth(DateTime month) {
     _currentMonth = DateTime(month.year, month.month, 1);
     notifyListeners();
+    _fetchMonthApi();
   }
 
   void nextMonth() {
     _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
     notifyListeners();
+    _fetchMonthApi();
   }
 
   void previousMonth() {
     _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
     notifyListeners();
+    _fetchMonthApi();
+  }
+
+  /// Ambil info puasa API untuk tanggal tertentu
+  JadwalPuasaDayItem? getApiPuasaForDate(DateTime date) {
+    final key =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    try {
+      return _apiJadwalPuasa.firstWhere((item) => item.tanggalMasehi == key);
+    } catch (_) {
+      return null;
+    }
   }
 
   List<FastingPlan> getPlansForCurrentMonth() {

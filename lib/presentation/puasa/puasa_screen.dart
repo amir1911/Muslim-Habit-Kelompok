@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/utils/hijri_helper.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../models/fasting_plan.dart';
+import '../../models/puasa_api_model.dart';
 import '../../providers/fasting_provider.dart';
 import 'tambah_puasa_screen.dart';
 import 'pengaturan_alarm_puasa_screen.dart';
@@ -86,6 +87,11 @@ class PuasaScreen extends StatelessWidget {
                   // ── 1. Card Target Puasa (Kalender) ──
                   _buildCalendarCard(context, provider, currentMonth),
 
+                  if (provider.todayApiData?.puasaTerdekat != null) ...[
+                    const SizedBox(height: 14),
+                    _buildPuasaTerdekatCard(context, provider, provider.todayApiData!.puasaTerdekat!),
+                  ],
+
                   const SizedBox(height: 20),
 
                   // ── 2. Header Puasa Bulan Ini ──
@@ -165,6 +171,10 @@ class PuasaScreen extends StatelessWidget {
   Widget _buildCalendarCard(BuildContext context, FastingProvider provider, DateTime currentMonth) {
     final hijriRange = HijriHelper.getHijriMonthRangeForGregorianMonth(currentMonth.year, currentMonth.month);
     final monthName = HijriHelper.getMonthNameIndonesian(currentMonth.month);
+    final isCurrentMonth = DateTime.now().year == currentMonth.year && DateTime.now().month == currentMonth.month;
+    final hijriDisplay = (isCurrentMonth && provider.todayApiData != null)
+        ? provider.todayApiData!.hijri.formatted
+        : hijriRange;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -203,6 +213,17 @@ class PuasaScreen extends StatelessWidget {
                             color: const Color(0xFF0F172A),
                           ),
                         ),
+                        if (provider.isApiLoading) ...[
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF518427),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -217,7 +238,7 @@ class PuasaScreen extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      hijriRange,
+                      hijriDisplay,
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         color: Colors.grey.shade600,
@@ -283,11 +304,12 @@ class PuasaScreen extends StatelessWidget {
 
           // Legenda Status
           Wrap(
-            spacing: 14,
+            spacing: 12,
             runSpacing: 6,
             children: const [
               _LegendItem(color: Color(0xFF2E7D32), label: 'Selesai'),
               _LegendItem(color: Color(0xFFC8E6C9), label: 'Direncanakan', isBorder: true),
+              _LegendItem(color: Color(0xFFFEF08A), label: 'Sunnah (API)', isBorder: true),
               _LegendItem(color: Color(0xFFFFCDD2), label: 'Tidak Berpuasa', isRed: true),
             ],
           ),
@@ -309,7 +331,7 @@ class PuasaScreen extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 7,
-        childAspectRatio: 0.9,
+        childAspectRatio: 0.88,
       ),
       itemCount: totalSlots,
       itemBuilder: (ctx, slotIdx) {
@@ -320,6 +342,8 @@ class PuasaScreen extends StatelessWidget {
 
         final date = DateTime(year, month, dayNum);
         final plan = provider.getPlanForDate(date);
+        final apiPuasa = provider.getApiPuasaForDate(date);
+        final hasApiPuasa = apiPuasa != null && apiPuasa.puasa.isNotEmpty;
         final hijri = HijriHelper.fromGregorian(date);
 
         Color? bgColor;
@@ -344,6 +368,11 @@ class PuasaScreen extends StatelessWidget {
               border = Border.all(color: const Color(0xFFEF9A9A), width: 1.5);
               break;
           }
+        } else if (hasApiPuasa) {
+          // Highlight hari puasa sunnah dari API
+          bgColor = const Color(0xFFFEF9C3);
+          textColor = const Color(0xFF854D0E);
+          border = Border.all(color: const Color(0xFFFACC15), width: 1.2);
         }
 
         final isToday = DateTime.now().year == year &&
@@ -354,6 +383,8 @@ class PuasaScreen extends StatelessWidget {
           onTap: () {
             if (plan != null) {
               _showPlanOptionsSheet(context, provider, plan);
+            } else if (hasApiPuasa) {
+              _showApiPuasaSheet(context, provider, date, apiPuasa);
             }
           },
           borderRadius: BorderRadius.circular(10),
@@ -371,7 +402,7 @@ class PuasaScreen extends StatelessWidget {
                   '$dayNum',
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
-                    fontWeight: (plan != null || isToday) ? FontWeight.w800 : FontWeight.w500,
+                    fontWeight: (plan != null || isToday || hasApiPuasa) ? FontWeight.w800 : FontWeight.w500,
                     color: textColor,
                   ),
                 ),
@@ -381,9 +412,20 @@ class PuasaScreen extends StatelessWidget {
                     fontSize: 9,
                     color: plan?.status == FastingStatus.completed
                         ? Colors.white.withValues(alpha: 0.8)
-                        : Colors.grey.shade500,
+                        : (hasApiPuasa ? const Color(0xFFA16207) : Colors.grey.shade500),
                   ),
                 ),
+                if (hasApiPuasa && plan == null) ...[
+                  const SizedBox(height: 2),
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFCA8A04),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -457,13 +499,26 @@ class PuasaScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  plan.type.displayName,
+                  plan.planName,
                   style: GoogleFonts.inter(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1E293B),
                   ),
                 ),
+                if (plan.notes != null && plan.notes!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    plan.notes!,
+                    style: GoogleFonts.inter(
+                      fontSize: 10.5,
+                      fontStyle: FontStyle.italic,
+                      color: Colors.grey.shade600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
                 const SizedBox(height: 2),
                 Text(
                   dateFormatted,
@@ -563,7 +618,7 @@ class PuasaScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              '${plan.type.displayName} - ${plan.date.day} ${HijriHelper.getMonthNameIndonesian(plan.date.month)}',
+              '${plan.planName} - ${plan.date.day} ${HijriHelper.getMonthNameIndonesian(plan.date.month)}',
               style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
@@ -575,6 +630,46 @@ class PuasaScreen extends StatelessWidget {
               onTap: () {
                 Navigator.pop(context);
                 provider.markCompleted(plan.id);
+              },
+            ),
+
+            // Ubah Jadwal Puasa
+            ListTile(
+              leading: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF2563EB)),
+              title: const Text('Ubah Jadwal Puasa'),
+              onTap: () async {
+                Navigator.pop(context);
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: plan.date,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2035),
+                  builder: (ctx, child) {
+                    return Theme(
+                      data: Theme.of(context).copyWith(
+                        colorScheme: const ColorScheme.light(
+                          primary: Color(0xFF518427),
+                          onPrimary: Colors.white,
+                        ),
+                      ),
+                      child: child!,
+                    );
+                  },
+                );
+                if (picked != null) {
+                  await provider.removePlan(plan.id);
+                  await provider.addPlan(plan.copyWith(
+                    date: DateTime(picked.year, picked.month, picked.day),
+                  ));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Jadwal puasa berhasil diubah.'),
+                        backgroundColor: Color(0xFF518427),
+                      ),
+                    );
+                  }
+                }
               },
             ),
 
@@ -602,6 +697,248 @@ class PuasaScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  // ── Card Puasa Terdekat dari API ───────────────────────
+  Widget _buildPuasaTerdekatCard(
+    BuildContext context,
+    FastingProvider provider,
+    PuasaTerdekatInfo terdekat,
+  ) {
+    final firstPuasa = terdekat.puasa.isNotEmpty ? terdekat.puasa.first : null;
+    final selisih = terdekat.selisihHari;
+    final badgeText = selisih == 0 ? 'Hari ini!' : (selisih == 1 ? 'Besok!' : '$selisih hari lagi');
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEFCE8),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFEF08A)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF08A),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.event_available_rounded, color: Color(0xFF854D0E), size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Puasa Sunnah Terdekat',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF854D0E),
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFCA8A04),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  firstPuasa?.nama ?? 'Puasa Sunnah',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E293B),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${terdekat.hari}, ${terdekat.tanggalMasehi} • ${terdekat.hijri}',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+                if (firstPuasa != null && firstPuasa.keutamaan.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    firstPuasa.keutamaan,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: const Color(0xFF475569),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Bottom Sheet Detail Puasa Sunnah dari API ───────────
+  void _showApiPuasaSheet(
+    BuildContext context,
+    FastingProvider provider,
+    DateTime date,
+    JadwalPuasaDayItem apiPuasa,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final p = apiPuasa.puasa.isNotEmpty ? apiPuasa.puasa.first : null;
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF9C3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.star_rounded, color: Color(0xFFCA8A04), size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p?.nama ?? 'Puasa Sunnah',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
+                        Text(
+                          '${apiPuasa.hari}, ${date.day} ${HijriHelper.getMonthNameIndonesian(date.month)} ${date.year}',
+                          style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (p != null && p.keutamaan.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.format_quote_rounded, size: 18, color: Color(0xFF518427)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          p.keutamaan,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            fontStyle: FontStyle.italic,
+                            color: const Color(0xFF334155),
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    FastingType type = FastingType.seninKamis;
+                    final nameLower = (p?.nama ?? '').toLowerCase();
+                    if (nameLower.contains('daud')) {
+                      type = FastingType.daud;
+                    } else if (nameLower.contains('ayyamul') || nameLower.contains('bidh')) {
+                      type = FastingType.ayyamulBidh;
+                    } else if (nameLower.contains('syawal')) {
+                      type = FastingType.syawal;
+                    }
+                    provider.addPlan(FastingPlan(
+                      id: 'plan_${date.millisecondsSinceEpoch}',
+                      date: date,
+                      type: type,
+                      status: FastingStatus.planned,
+                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Berhasil menjadwalkan ${p?.nama ?? 'puasa'}'),
+                        backgroundColor: const Color(0xFF518427),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_task_rounded, color: Colors.white, size: 18),
+                  label: const Text(
+                    'Jadwalkan Puasa Ini',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF518427),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

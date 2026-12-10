@@ -10,11 +10,15 @@ import '../../core/widgets/custom_back_button.dart';
 class PengaturanAlarmPuasaScreen extends StatefulWidget {
   final FastingType selectedType;
   final List<DateTime> selectedDates;
+  final String? customName;
+  final String? notes;
 
   const PengaturanAlarmPuasaScreen({
     super.key,
     this.selectedType = FastingType.seninKamis,
     this.selectedDates = const [],
+    this.customName,
+    this.notes,
   });
 
   @override
@@ -333,6 +337,8 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
           id: 'plan_${date.millisecondsSinceEpoch}',
           date: DateTime(date.year, date.month, date.day),
           type: widget.selectedType,
+          customName: widget.customName,
+          notes: widget.notes,
           status: FastingStatus.planned,
         );
       }).toList();

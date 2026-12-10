@@ -101,6 +101,8 @@ class FastingPlan {
   final String id;
   final DateTime date;
   final FastingType type;
+  final String? customName;
+  final String? notes;
   final FastingStatus status;
   final SkippedReason? skippedReason;
   final String? skippedNotes;
@@ -110,6 +112,8 @@ class FastingPlan {
     required this.id,
     required this.date,
     required this.type,
+    this.customName,
+    this.notes,
     this.status = FastingStatus.planned,
     this.skippedReason,
     this.skippedNotes,
@@ -119,16 +123,27 @@ class FastingPlan {
   String get dateKey =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
+  String get planName =>
+      (customName != null && customName!.trim().isNotEmpty)
+          ? customName!
+          : type.displayName;
+
   FastingPlan copyWith({
+    DateTime? date,
+    FastingType? type,
     FastingStatus? status,
+    String? customName,
+    String? notes,
     SkippedReason? skippedReason,
     String? skippedNotes,
     DateTime? completedAt,
   }) {
     return FastingPlan(
       id: id,
-      date: date,
-      type: type,
+      date: date ?? this.date,
+      type: type ?? this.type,
+      customName: customName ?? this.customName,
+      notes: notes ?? this.notes,
       status: status ?? this.status,
       skippedReason: skippedReason ?? this.skippedReason,
       skippedNotes: skippedNotes ?? this.skippedNotes,
@@ -140,6 +155,8 @@ class FastingPlan {
         'id': id,
         'date': date.toIso8601String(),
         'type': type.name,
+        if (customName != null) 'customName': customName,
+        if (notes != null) 'notes': notes,
         'status': status.name,
         'skippedReason': skippedReason?.name,
         'skippedNotes': skippedNotes,
@@ -154,6 +171,8 @@ class FastingPlan {
         (e) => e.name == json['type'],
         orElse: () => FastingType.seninKamis,
       ),
+      customName: json['customName'] as String?,
+      notes: json['notes'] as String?,
       status: FastingStatus.values.firstWhere(
         (e) => e.name == json['status'],
         orElse: () => FastingStatus.planned,
