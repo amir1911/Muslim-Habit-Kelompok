@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../models/fasting_plan.dart';
@@ -14,13 +16,25 @@ class FastingAlarmService {
 
   final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
   final AudioPlayer _ringtonePlayer = AudioPlayer();
+  static const MethodChannel _alarmChannel = MethodChannel('com.muslimhabit/alarm_engine');
+  static const String _keyScheduledIds = 'fasting_scheduled_alarm_ids_v1';
   bool _isInitialized = false;
 
   /// Inisialisasi service notifikasi & zona waktu lokal
   Future<void> init() async {
     if (_isInitialized) return;
 
-    tz.initializeTimeZones();
+    try {
+      tz.initializeTimeZones();
+      final tzId = await _alarmChannel.invokeMethod<String>('getLocalTimeZoneId');
+      if (tzId != null && tzId.isNotEmpty) {
+        tz.setLocalLocation(tz.getLocation(tzId));
+      }
+    } catch (_) {
+      try {
+        tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+      } catch (_) {}
+    }
 
     const androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
     const darwinSettings = DarwinInitializationSettings(
@@ -151,6 +165,7 @@ class FastingAlarmService {
             channelId: 'sahur_alarm_channel',
             channelName: 'Alarm Sahur Muslim Habbit',
             payload: 'sahur_${plan.id}',
+            soundName: _getRawSoundName(config.sahurRingtone),
           );
         }
       }
@@ -222,6 +237,7 @@ class FastingAlarmService {
             channelId: 'iftar_alarm_channel',
             channelName: 'Alarm Iftar (Berbuka)',
             payload: 'iftar_${plan.id}',
+            soundName: _getRawSoundName(config.iftarRingtone),
           );
         }
       }
@@ -236,18 +252,51 @@ class FastingAlarmService {
     required String channelId,
     required String channelName,
     required String payload,
+    String soundName = 'adzan',
   }) async {
+    // Simpan ID agar dapat dibatalkan secara selektif tanpa mengganggu alarm Adzan
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = prefs.getStringList(_keyScheduledIds) ?? [];
+      if (!existing.contains(id.toString())) {
+        existing.add(id.toString());
+        await prefs.setStringList(_keyScheduledIds, existing);
+      }
+    } catch (_) {}
+
+    final dateKey =
+        '${scheduledDate.year}-${scheduledDate.month.toString().padLeft(2, '0')}-${scheduledDate.day.toString().padLeft(2, '0')}';
+
+    // Jadwalkan melalui Native AlarmManager + AlarmAudioService agar alarm berbunyi
+    // meski aplikasi di background atau layar mati, dengan tombol Hentikan & Snooze.
+    try {
+      await _alarmChannel.invokeMethod('scheduleNativeAlarm', {
+        'id': id,
+        'alarmType': 'alarm',
+        'prayerKey': payload,
+        'title': title,
+        'body': body,
+        'soundName': soundName,
+        'triggerAtMillis': scheduledDate.millisecondsSinceEpoch,
+        'dateKey': dateKey,
+      });
+      return;
+    } catch (e) {
+      debugPrint('[FastingAlarmService] Native alarm fallback to zonedSchedule: $e');
+    }
+
     final androidDetails = AndroidNotificationDetails(
       channelId,
       channelName,
       channelDescription: 'Pengingat dan alarm puasa Muslim Habbit',
       importance: Importance.max,
       priority: Priority.high,
-      sound: const RawResourceAndroidNotificationSound('adzan'),
+      sound: RawResourceAndroidNotificationSound(soundName),
       playSound: true,
       enableVibration: true,
       fullScreenIntent: true,
       visibility: NotificationVisibility.public,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
     );
 
     const iosDetails = DarwinNotificationDetails(
@@ -271,7 +320,6 @@ class FastingAlarmService {
         payload: payload,
       );
     } catch (_) {
-      // Fallback jika exact alarm ditolak oleh sistem Android
       try {
         await _notifications.zonedSchedule(
           id,
@@ -290,9 +338,44 @@ class FastingAlarmService {
     }
   }
 
-  /// Membatalkan seluruh jadwal notifikasi puasa
+  /// Membatalkan seluruh jadwal alarm puasa tanpa menghapus alarm Adzan/Habit
   Future<void> cancelAllFastingAlarms() async {
-    await _notifications.cancelAll();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = prefs.getStringList(_keyScheduledIds) ?? [];
+      for (final rawId in ids) {
+        final id = int.tryParse(rawId);
+        if (id != null) {
+          try {
+            await _notifications.cancel(id);
+          } catch (_) {}
+          try {
+            await _alarmChannel.invokeMethod('cancelNativeAlarm', {'id': id});
+          } catch (_) {}
+        }
+      }
+      await prefs.remove(_keyScheduledIds);
+    } catch (_) {}
+  }
+
+  static String _getRawSoundName(String ringtoneName) {
+    switch (ringtoneName.trim().toLowerCase()) {
+      case 'adzan madinah':
+        return 'adzan_shubuh';
+      case 'nada lembut':
+        return 'nada_lembut';
+      case 'bel tradisional':
+        return 'bel_tradisional';
+      case 'bedug sahur':
+        return 'bedug';
+      case 'genta islami':
+        return 'genta_islami';
+      case 'adzan makkah':
+      case 'adzan maghrib':
+      case 'bedug & adzan':
+      default:
+        return 'adzan';
+    }
   }
 
   /// Mapping nama nada dering ke path asset audio
@@ -362,14 +445,30 @@ class FastingAlarmService {
     try {
       await _ringtonePlayer.stop();
     } catch (_) {}
+    try {
+      await _alarmChannel.invokeMethod('stopNativeAudio');
+    } catch (_) {}
   }
 
-  /// Fitur Snooze (Tunda Alarm 5 Menit)
+  /// Fitur Snooze (Tunda Alarm N Menit) — menjadwalkan ulang alarm native
   Future<void> snoozeSahurAlarm({
     required BuildContext context,
     required int minutes,
+    String ringtoneName = 'Adzan Makkah',
   }) async {
     await stopAlarmSound();
+    final snoozeAt = DateTime.now().add(Duration(minutes: minutes));
+    await _scheduleNotification(
+      id: 59999,
+      title: 'Alarm Sahur (Tunda $minutes Menit) ⏰',
+      body: 'Waktunya bangun sahur sebelum imsak tiba.',
+      scheduledDate: snoozeAt,
+      channelId: 'sahur_alarm_channel',
+      channelName: 'Alarm Sahur Muslim Habbit',
+      payload: 'sahur_snooze',
+      soundName: _getRawSoundName(ringtoneName),
+    );
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Alarm ditunda selama $minutes menit ⏰'),

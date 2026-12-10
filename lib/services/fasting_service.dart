@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/fasting_plan.dart';
+import 'backup_service.dart';
 import 'storage_service.dart';
 
 class FastingService {
@@ -40,6 +41,7 @@ class FastingService {
     final prefs = await _prefs;
     final listMap = plans.map((p) => p.toJson()).toList();
     await prefs.setString(_keyFastingPlans, jsonEncode(listMap));
+    BackupService().scheduleAutoBackup();
 
     // Sinkronisasi otomatis ke Cloud Firestore jika user telah login
     try {
