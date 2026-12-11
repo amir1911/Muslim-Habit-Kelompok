@@ -17,6 +17,11 @@ void main() {
       storageService = await StorageService.init();
     });
 
+    test('tidak ada habit yang sudah selesai pada pemasangan baru', () {
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.allHabits.where((h) => h.isCompleted), isEmpty);
+    });
+
     test('Booster 2x XP aktif menggandakan poin, dan membatalkan menarik poin yang sama', () async {
       final expires = DateTime.now().add(const Duration(hours: 24));
       await storageService.setBoosterExpiresAt(expires.millisecondsSinceEpoch);
@@ -43,6 +48,13 @@ void main() {
 
       habitProvider.toggleHabit('dzuhur');
       expect(habitProvider.userPoints, initialPoints + dzuhur.points);
+    });
+
+    test('Mencatat sholat Maghrib dari fitur Sholat mencentang habit maghrib', () {
+      final habitProvider = HabitProvider(storageService);
+
+      habitProvider.markFeatureHabitCompleted('maghrib');
+      expect(habitProvider.allHabits.firstWhere((h) => h.id == 'maghrib').isCompleted, isTrue);
     });
   });
 }
