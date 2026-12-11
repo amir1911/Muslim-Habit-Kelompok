@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/habit_provider.dart';
 import '../../services/auth_service.dart';
@@ -20,6 +19,7 @@ import '../../services/smart_notification_service.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
 import 'backup_sync_screen.dart';
+import '../../core/utils/firebase_guard.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -39,7 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _loadUserEmail() {
-    final fbUser = FirebaseAuth.instance.currentUser;
+    final fbUser = FirebaseGuard.currentUser;
     if (fbUser != null && fbUser.email != null && fbUser.email!.isNotEmpty) {
       _userEmail = fbUser.email!;
     } else {

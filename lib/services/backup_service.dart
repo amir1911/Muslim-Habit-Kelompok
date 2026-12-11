@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/utils/firebase_guard.dart';
 
 /// Metadata ringkasan backup di Cloud Firestore
 class BackupMetadataInfo {
@@ -131,8 +131,8 @@ class BackupService extends ChangeNotifier with WidgetsBindingObserver {
   int get lastBackupBytes => _lastBackupBytes;
   int get lastBackupKeys => _lastBackupKeys;
   String? get lastError => _lastError;
-  String? get currentUid => FirebaseAuth.instance.currentUser?.uid;
-  String? get currentUserEmail => FirebaseAuth.instance.currentUser?.email;
+  String? get currentUid => FirebaseGuard.currentUser?.uid;
+  String? get currentUserEmail => FirebaseGuard.currentUser?.email;
   bool get isLoggedIn => currentUid != null;
 
   /// Inisialisasi BackupService saat startup aplikasi
@@ -491,7 +491,7 @@ class BackupService extends ChangeNotifier with WidgetsBindingObserver {
       }
 
       final now = DateTime.now();
-      final fbUser = FirebaseAuth.instance.currentUser;
+      final fbUser = FirebaseGuard.currentUser;
       final resolvedDisplayName = resolveDisplayName(
         firebaseDisplayName: fbUser?.displayName,
         localDisplayName: prefs.getString('user_display_name'),
