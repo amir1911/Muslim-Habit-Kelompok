@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/fasting_plan.dart';
 import '../core/utils/streak_helper.dart';
+import '../core/utils/firebase_guard.dart';
 
 /// Data model untuk sistem streak pengguna
 class StreakData {
@@ -62,8 +62,7 @@ class HabitProgressService {
   static const String _keyPrayerDonePrefix = 'prayer_done_record_';
 
   static FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  static FirebaseAuth get _auth => FirebaseAuth.instance;
-  static String? get _uid => _auth.currentUser?.uid;
+  static String? get _uid => FirebaseGuard.currentUid;
 
   static String get todayKey => StreakHelper.formatDate(DateTime.now());
   static String get yesterdayKey =>
@@ -228,7 +227,7 @@ class HabitProgressService {
 
     // Sinkronkan ke Firebase Firestore
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')
