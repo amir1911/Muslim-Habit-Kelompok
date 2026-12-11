@@ -5,6 +5,8 @@ import 'package:muslim_habit/providers/habit_provider.dart';
 import 'package:muslim_habit/providers/tasbih_provider.dart';
 import 'package:muslim_habit/providers/tilawah_provider.dart';
 
+import 'helpers/fake_platforms.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -12,6 +14,7 @@ void main() {
     late StorageService storageService;
 
     setUp(() async {
+      setUpFakePlatforms();
       SharedPreferences.setMockInitialValues({});
       storageService = await StorageService.init();
     });
