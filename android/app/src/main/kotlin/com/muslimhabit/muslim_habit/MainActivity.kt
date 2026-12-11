@@ -5,9 +5,11 @@ import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.muslimhabit/custom_notification"
+    private val ALARM_CHANNEL = "com.muslimhabit/alarm_engine"
     private var pendingPayload: String? = null
     private var methodChannel: MethodChannel? = null
 
@@ -81,6 +83,50 @@ class MainActivity : FlutterActivity() {
                     }
                     else -> result.notImplemented()
                 }
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ALARM_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "scheduleNativeAlarm" -> {
+                    val id = call.argument<Int>("id") ?: 201
+                    val alarmType = call.argument<String>("alarmType") ?: "adzan"
+                    val prayerKey = call.argument<String>("prayerKey") ?: ""
+                    val title = call.argument<String>("title") ?: "Muslim Habbit"
+                    val body = call.argument<String>("body") ?: ""
+                    val soundName = call.argument<String>("soundName") ?: "adzan"
+                    val triggerAtMillis = (call.argument<Number>("triggerAtMillis"))?.toLong() ?: 0L
+                    val dateKey = call.argument<String>("dateKey") ?: ""
+
+                    NativeAlarmScheduler.scheduleAlarm(
+                        context = applicationContext,
+                        id = id,
+                        alarmType = alarmType,
+                        prayerKey = prayerKey,
+                        title = title,
+                        body = body,
+                        soundName = soundName,
+                        triggerAtMillis = triggerAtMillis,
+                        dateKey = dateKey
+                    )
+                    result.success(true)
+                }
+                "cancelNativeAlarm" -> {
+                    val id = call.argument<Int>("id") ?: 201
+                    NativeAlarmScheduler.cancelAlarm(applicationContext, id)
+                    result.success(true)
+                }
+                "stopNativeAudio" -> {
+                    val stopIntent = Intent(applicationContext, AlarmAudioService::class.java).apply {
+                        action = AlarmAudioService.ACTION_STOP
+                    }
+                    applicationContext.startService(stopIntent)
+                    result.success(true)
+                }
+                "getLocalTimeZoneId" -> {
+                    result.success(TimeZone.getDefault().id)
+                }
+                else -> result.notImplemented()
             }
         }
     }

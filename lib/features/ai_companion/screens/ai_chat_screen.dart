@@ -8,6 +8,7 @@ import '../models/chat_message.dart';
 import '../providers/ai_chat_provider.dart';
 import '../widgets/chat_bubble_widget.dart';
 import '../widgets/typing_indicator.dart';
+import '../widgets/voice_mic_button.dart';
 import '../../../models/ai_assistant_model.dart';
 
 class AIChatScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _initialized = false;
+  bool _isVoiceListening = false;
 
   @override
   void didChangeDependencies() {
@@ -240,59 +242,92 @@ class _AIChatScreenState extends State<AIChatScreen> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F3F3),
-                borderRadius: BorderRadius.circular(26),
-              ),
+          if (_isVoiceListening)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      onSubmitted: (_) => _sendMessage(),
-                      style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A1A)),
-                      decoration: const InputDecoration(
-                        hintText: 'Tanyakan apa saja',
-                        hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                      maxLines: 3,
-                      minLines: 1,
-                      textCapitalization: TextCapitalization.sentences,
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFDC2626),
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.mic_none_rounded,
-                      color: Colors.grey.shade500, size: 22),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Mendengarkan (Bahasa Indonesia)... Ketuk tombol merah untuk berhenti',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFDC2626),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: aiChatProvider.isSending ? null : _sendMessage,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: aiChatProvider.isSending
-                    ? Colors.grey.shade300
-                    : const Color(0xFF3D6B1A),
-                shape: BoxShape.circle,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F3F3),
+                    borderRadius: BorderRadius.circular(26),
+                  ),
+                  child: TextField(
+                    controller: _textController,
+                    onSubmitted: (_) => _sendMessage(),
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF1A1A1A)),
+                    decoration: const InputDecoration(
+                      hintText: 'Tanyakan apa saja',
+                      hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                    maxLines: 3,
+                    minLines: 1,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
               ),
-              child: const Icon(
-                Icons.arrow_upward_rounded,
-                color: Colors.white,
-                size: 22,
+              const SizedBox(width: 8),
+              VoiceMicButton(
+                textController: _textController,
+                size: 44,
+                onListeningChanged: (listening) {
+                  if (mounted) {
+                    setState(() => _isVoiceListening = listening);
+                  }
+                },
               ),
-            ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: aiChatProvider.isSending ? null : _sendMessage,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: aiChatProvider.isSending
+                        ? Colors.grey.shade300
+                        : const Color(0xFF3D6B1A),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_upward_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -9,6 +9,12 @@ class TilawahProvider extends ChangeNotifier {
     _currentJuz = _storageService.getTilawahJuz();
   }
 
+  Future<void> reloadFromStorage() async {
+    _currentPage = _storageService.getTilawahPage();
+    _currentJuz = _storageService.getTilawahJuz();
+    notifyListeners();
+  }
+
   int _currentPage = 45;
   int _currentJuz = 3;
   int _dailyTargetPages = 20; // 1 Juz = ~20 pages

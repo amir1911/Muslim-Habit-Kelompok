@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/khatam/khatam_plan_model.dart';
+import 'backup_service.dart';
 
 class KhatamService {
   static const String _keyActiveKhatamPlan = 'khatam_active_plan_v1';
@@ -28,6 +29,7 @@ class KhatamService {
       final prefs = await SharedPreferences.getInstance();
       final str = jsonEncode(plan.toJson());
       await prefs.setString(_keyActiveKhatamPlan, str);
+      BackupService().scheduleAutoBackup();
     } catch (e) {
       debugPrint('Error saving active khatam plan: $e');
     }

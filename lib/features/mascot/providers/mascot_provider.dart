@@ -41,6 +41,11 @@ class MascotProvider extends ChangeNotifier {
     _loadFromStorage();
   }
 
+  Future<void> reloadFromStorage() async {
+    _loadFromStorage();
+    notifyListeners();
+  }
+
   void _loadFromStorage() {
     _equippedCostume = _storageService.getEquippedCostume();
     _ownedCostumes = _storageService.getOwnedCostumes();

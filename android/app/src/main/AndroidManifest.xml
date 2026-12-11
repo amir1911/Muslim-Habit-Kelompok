@@ -81,6 +81,39 @@
             </intent-filter>
         </receiver>
 
+        <!-- Foreground Service Pemutar Audio Adzan & Alarm di Background / Layar Terkunci -->
+        <service
+            android:name=".AlarmAudioService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- BroadcastReceiver Penangkap Alarm Adzan & Sahur/Iftar -->
+        <receiver
+            android:name=".NativeAlarmReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.muslimhabit.TRIGGER_NATIVE_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Rescheduler Alarm Otomatis setelah Reboot, Ubah Tanggal, atau Zona Waktu -->
+        <receiver
+            android:name=".BootAndTimeReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <!-- MuslimHabit Prayer Time Home Screen Widget -->
         <receiver
             android:name=".PrayerWidgetProvider"

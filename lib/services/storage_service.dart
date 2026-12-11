@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'backup_service.dart';
 import 'last_session_service.dart';
 
 class StorageService {
@@ -35,9 +36,14 @@ class StorageService {
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
+  void _scheduleBackup() {
+    BackupService().scheduleAutoBackup();
+  }
+
   // Habits persistence
   Future<void> saveDailyHabits(String dateKey, Map<String, dynamic> data) async {
     await _prefs.setString('$_keyHabitsPrefix$dateKey', jsonEncode(data));
+    _scheduleBackup();
   }
 
   Map<String, dynamic>? getDailyHabits(String dateKey) {
@@ -52,27 +58,47 @@ class StorageService {
 
   // User Profile Stats
   int getUserPoints() => _prefs.getInt(_keyUserPoints) ?? 150;
-  Future<void> setUserPoints(int points) => _prefs.setInt(_keyUserPoints, points);
+  Future<void> setUserPoints(int points) async {
+    await _prefs.setInt(_keyUserPoints, points);
+    _scheduleBackup();
+  }
 
   int getUserLevel() => _prefs.getInt(_keyUserLevel) ?? 1;
-  Future<void> setUserLevel(int level) => _prefs.setInt(_keyUserLevel, level);
+  Future<void> setUserLevel(int level) async {
+    await _prefs.setInt(_keyUserLevel, level);
+    _scheduleBackup();
+  }
 
   int getStreakCount() => _prefs.getInt(_keyStreakCount) ?? 3;
-  Future<void> setStreakCount(int streak) => _prefs.setInt(_keyStreakCount, streak);
+  Future<void> setStreakCount(int streak) async {
+    await _prefs.setInt(_keyStreakCount, streak);
+    _scheduleBackup();
+  }
 
   String getLastActiveDate() => _prefs.getString(_keyLastActiveDate) ?? _todayKey();
-  Future<void> setLastActiveDate(String date) => _prefs.setString(_keyLastActiveDate, date);
+  Future<void> setLastActiveDate(String date) async {
+    await _prefs.setString(_keyLastActiveDate, date);
+    _scheduleBackup();
+  }
 
   List<String> getActiveDates() => _prefs.getStringList(_keyActiveDates) ?? [];
-  Future<void> setActiveDates(List<String> dates) => _prefs.setStringList(_keyActiveDates, dates);
+  Future<void> setActiveDates(List<String> dates) async {
+    await _prefs.setStringList(_keyActiveDates, dates);
+    _scheduleBackup();
+  }
 
   List<String> getDailyCompletedHabitIds(String dateKey) =>
       _prefs.getStringList('$_keyCompletedHabitsPrefix$dateKey') ?? [];
-  Future<void> setDailyCompletedHabitIds(String dateKey, List<String> habitIds) =>
-      _prefs.setStringList('$_keyCompletedHabitsPrefix$dateKey', habitIds);
+  Future<void> setDailyCompletedHabitIds(String dateKey, List<String> habitIds) async {
+    await _prefs.setStringList('$_keyCompletedHabitsPrefix$dateKey', habitIds);
+    _scheduleBackup();
+  }
 
   String getUserName() => _prefs.getString(_keyUserName) ?? 'Sahabat Muslim';
-  Future<void> setUserName(String name) => _prefs.setString(_keyUserName, name);
+  Future<void> setUserName(String name) async {
+    await _prefs.setString(_keyUserName, name);
+    _scheduleBackup();
+  }
 
   static const String _keyUserEmail = 'user_email_address';
   static const String _keyUserPassword = 'user_auth_password';
@@ -101,18 +127,30 @@ class StorageService {
 
   // Badges
   List<String> getUnlockedBadges() => _prefs.getStringList(_keyBadges) ?? ['pejuang_subuh'];
-  Future<void> setUnlockedBadges(List<String> badges) => _prefs.setStringList(_keyBadges, badges);
+  Future<void> setUnlockedBadges(List<String> badges) async {
+    await _prefs.setStringList(_keyBadges, badges);
+    _scheduleBackup();
+  }
 
   // Tilawah
   int getTilawahPage() => _prefs.getInt(_keyTilawahPage) ?? 45;
-  Future<void> setTilawahPage(int page) => _prefs.setInt(_keyTilawahPage, page);
+  Future<void> setTilawahPage(int page) async {
+    await _prefs.setInt(_keyTilawahPage, page);
+    _scheduleBackup();
+  }
 
   int getTilawahJuz() => _prefs.getInt(_keyTilawahJuz) ?? 3;
-  Future<void> setTilawahJuz(int juz) => _prefs.setInt(_keyTilawahJuz, juz);
+  Future<void> setTilawahJuz(int juz) async {
+    await _prefs.setInt(_keyTilawahJuz, juz);
+    _scheduleBackup();
+  }
 
   // Dhikr
   int getDhikrTotal() => _prefs.getInt(_keyDhikrStats) ?? 99;
-  Future<void> setDhikrTotal(int count) => _prefs.setInt(_keyDhikrStats, count);
+  Future<void> setDhikrTotal(int count) async {
+    await _prefs.setInt(_keyDhikrStats, count);
+    _scheduleBackup();
+  }
 
   // Prayer Schedule Cache
   static const String _keyPrayerSchedule = 'cached_prayer_schedule_v3';
@@ -197,30 +235,52 @@ class StorageService {
   static const String _keyAudioSpeed = 'reader_audio_speed';
 
   String? getReadingProgress(int surahId) => _prefs.getString('$_keyProgressPrefix$surahId');
-  Future<void> saveReadingProgress(int surahId, String jsonStr) =>
-      _prefs.setString('$_keyProgressPrefix$surahId', jsonStr);
+  Future<void> saveReadingProgress(int surahId, String jsonStr) async {
+    await _prefs.setString('$_keyProgressPrefix$surahId', jsonStr);
+    _scheduleBackup();
+  }
 
   List<String> getBookmarkedVerses() => _prefs.getStringList(_keyBookmarks) ?? [];
-  Future<void> saveBookmarkedVerses(List<String> list) =>
-      _prefs.setStringList(_keyBookmarks, list);
+  Future<void> saveBookmarkedVerses(List<String> list) async {
+    await _prefs.setStringList(_keyBookmarks, list);
+    _scheduleBackup();
+  }
 
   double getArabicFontSize() => _prefs.getDouble(_keyArabicFontSize) ?? 24.0;
-  Future<void> setArabicFontSize(double size) => _prefs.setDouble(_keyArabicFontSize, size);
+  Future<void> setArabicFontSize(double size) async {
+    await _prefs.setDouble(_keyArabicFontSize, size);
+    _scheduleBackup();
+  }
 
   double getTranslationFontSize() => _prefs.getDouble(_keyTransFontSize) ?? 13.0;
-  Future<void> setTranslationFontSize(double size) => _prefs.setDouble(_keyTransFontSize, size);
+  Future<void> setTranslationFontSize(double size) async {
+    await _prefs.setDouble(_keyTransFontSize, size);
+    _scheduleBackup();
+  }
 
   bool getShowTajwid() => _prefs.getBool(_keyShowTajwid) ?? true;
-  Future<void> setShowTajwid(bool show) => _prefs.setBool(_keyShowTajwid, show);
+  Future<void> setShowTajwid(bool show) async {
+    await _prefs.setBool(_keyShowTajwid, show);
+    _scheduleBackup();
+  }
 
   bool getShowTranslation() => _prefs.getBool(_keyShowTranslation) ?? true;
-  Future<void> setShowTranslation(bool show) => _prefs.setBool(_keyShowTranslation, show);
+  Future<void> setShowTranslation(bool show) async {
+    await _prefs.setBool(_keyShowTranslation, show);
+    _scheduleBackup();
+  }
 
   String getReaderTheme() => _prefs.getString(_keyReaderTheme) ?? 'sepia';
-  Future<void> setReaderTheme(String theme) => _prefs.setString(_keyReaderTheme, theme);
+  Future<void> setReaderTheme(String theme) async {
+    await _prefs.setString(_keyReaderTheme, theme);
+    _scheduleBackup();
+  }
 
   double getAudioSpeed() => _prefs.getDouble(_keyAudioSpeed) ?? 1.0;
-  Future<void> setAudioSpeed(double speed) => _prefs.setDouble(_keyAudioSpeed, speed);
+  Future<void> setAudioSpeed(double speed) async {
+    await _prefs.setDouble(_keyAudioSpeed, speed);
+    _scheduleBackup();
+  }
 
   // ── Doa Cache ──
   static const String _keyCachedDoaList = 'cached_all_doa_list';
@@ -331,31 +391,43 @@ class StorageService {
   static const String _keyOwnedRewards = 'nunu_owned_rewards';
 
   String getEquippedCostume() => _prefs.getString(_keyEquippedCostume) ?? 'normal';
-  Future<void> setEquippedCostume(String costumeId) =>
-      _prefs.setString(_keyEquippedCostume, costumeId);
+  Future<void> setEquippedCostume(String costumeId) async {
+    await _prefs.setString(_keyEquippedCostume, costumeId);
+    _scheduleBackup();
+  }
 
   List<String> getOwnedCostumes() =>
       _prefs.getStringList(_keyOwnedCostumes) ?? ['normal', 'sorban_emas'];
-  Future<void> setOwnedCostumes(List<String> list) =>
-      _prefs.setStringList(_keyOwnedCostumes, list);
+  Future<void> setOwnedCostumes(List<String> list) async {
+    await _prefs.setStringList(_keyOwnedCostumes, list);
+    _scheduleBackup();
+  }
 
   List<String> getEquippedAccessories() =>
       _prefs.getStringList(_keyEquippedAccessories) ?? [];
-  Future<void> setEquippedAccessories(List<String> list) =>
-      _prefs.setStringList(_keyEquippedAccessories, list);
+  Future<void> setEquippedAccessories(List<String> list) async {
+    await _prefs.setStringList(_keyEquippedAccessories, list);
+    _scheduleBackup();
+  }
 
   List<String> getOwnedAccessories() =>
       _prefs.getStringList(_keyOwnedAccessories) ?? ['peci', 'syal', 'lonceng'];
-  Future<void> setOwnedAccessories(List<String> list) =>
-      _prefs.setStringList(_keyOwnedAccessories, list);
+  Future<void> setOwnedAccessories(List<String> list) async {
+    await _prefs.setStringList(_keyOwnedAccessories, list);
+    _scheduleBackup();
+  }
 
   int getFriendshipPoints() => _prefs.getInt(_keyFriendshipPoints) ?? 75;
-  Future<void> setFriendshipPoints(int pts) =>
-      _prefs.setInt(_keyFriendshipPoints, pts);
+  Future<void> setFriendshipPoints(int pts) async {
+    await _prefs.setInt(_keyFriendshipPoints, pts);
+    _scheduleBackup();
+  }
 
   int getFriendshipLevel() => _prefs.getInt(_keyFriendshipLevel) ?? 4;
-  Future<void> setFriendshipLevel(int lvl) =>
-      _prefs.setInt(_keyFriendshipLevel, lvl);
+  Future<void> setFriendshipLevel(int lvl) async {
+    await _prefs.setInt(_keyFriendshipLevel, lvl);
+    _scheduleBackup();
+  }
 
   int? getBoosterExpiresAt() => _prefs.getInt(_keyBoosterExpiresAt);
   Future<void> setBoosterExpiresAt(int? timestampMs) async {

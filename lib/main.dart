@@ -9,6 +9,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'core/theme/app_theme.dart';
 import 'services/storage_service.dart';
 import 'services/auth_service.dart';
+import 'services/backup_service.dart';
 import 'services/widget_update_service.dart';
 import 'services/adzan_service.dart';
 import 'services/smart_notification_service.dart';
@@ -69,6 +70,7 @@ void main() async {
   await WidgetUpdateService.init();
   await AdzanService().init(storageService);
   await SmartNotificationService().init(storageService);
+  await BackupService().init();
   HapalanProgressService.syncFromCloud();
   HabitProgressService.syncStreakFromCloud();
   LastSessionService.syncFromCloud();
@@ -78,14 +80,35 @@ void main() async {
       providers: [
         Provider<StorageService>.value(value: storageService),
         Provider<AuthService>(create: (_) => AuthService()),
-        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider<BackupService>.value(value: BackupService()),
+        ChangeNotifierProvider(create: (_) {
+          final p = NotificationProvider();
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
         ChangeNotifierProvider<AdzanService>.value(value: AdzanService()),
         ChangeNotifierProvider<SmartNotificationService>.value(value: SmartNotificationService()),
-        ChangeNotifierProvider(create: (_) => HabitProvider(storageService)),
-        ChangeNotifierProvider(create: (_) => TasbihProvider(storageService)),
-        ChangeNotifierProvider(create: (_) => TilawahProvider(storageService)),
+        ChangeNotifierProvider(create: (_) {
+          final p = HabitProvider(storageService);
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
+        ChangeNotifierProvider(create: (_) {
+          final p = TasbihProvider(storageService);
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
+        ChangeNotifierProvider(create: (_) {
+          final p = TilawahProvider(storageService);
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
         ChangeNotifierProvider(create: (_) => PrayerTimeProvider(storageService)),
-        ChangeNotifierProvider(create: (_) => QuranProvider(storageService)),
+        ChangeNotifierProvider(create: (_) {
+          final p = QuranProvider(storageService);
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
         ChangeNotifierProvider(create: (_) => HadithProvider(storageService)),
         ChangeNotifierProvider(create: (_) => DoaProvider(storageService)),
         ChangeNotifierProvider(
@@ -94,7 +117,11 @@ void main() async {
           ),
         ),
         ChangeNotifierProxyProvider<PrayerTimeProvider, FastingProvider>(
-          create: (_) => FastingProvider(),
+          create: (_) {
+            final fp = FastingProvider();
+            BackupService().registerReloadCallback(fp.loadData);
+            return fp;
+          },
           update: (_, prayerProvider, fastingProvider) {
             final fp = fastingProvider ?? FastingProvider();
             fp.updatePrayerProvider(prayerProvider);
@@ -119,7 +146,11 @@ void main() async {
         ),
         ChangeNotifierProvider(create: (_) => CommunityProvider()),
         ChangeNotifierProvider(create: (_) => AIChatProvider()),
-        ChangeNotifierProvider(create: (_) => MascotProvider(storageService)),
+        ChangeNotifierProvider(create: (_) {
+          final p = MascotProvider(storageService);
+          BackupService().registerReloadCallback(p.reloadFromStorage);
+          return p;
+        }),
       ],
       child: const MuslimHabitApp(),
     ),

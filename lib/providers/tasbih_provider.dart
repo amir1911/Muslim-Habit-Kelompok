@@ -9,6 +9,11 @@ class TasbihProvider extends ChangeNotifier {
     _totalAllTime = _storageService.getDhikrTotal();
   }
 
+  Future<void> reloadFromStorage() async {
+    _totalAllTime = _storageService.getDhikrTotal();
+    notifyListeners();
+  }
+
   int _selectedIndex = 0;
   int _target = 33;
   int _totalAllTime = 0;

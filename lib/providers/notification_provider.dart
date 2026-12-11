@@ -20,6 +20,10 @@ class NotificationProvider extends ChangeNotifier {
     _loadNotifications();
   }
 
+  Future<void> reloadFromStorage() async {
+    await _loadNotifications();
+  }
+
   List<AppNotificationModel> get notifications => List.unmodifiable(_notifications);
   bool get isLoading => _isLoading;
   int get unreadCount => _notifications.where((n) => !n.isRead).length;

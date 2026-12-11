@@ -8,6 +8,7 @@ import '../../../providers/habit_provider.dart';
 import '../../ai_companion/models/chat_message.dart';
 import '../../ai_companion/services/ai_model_service.dart';
 import '../../ai_companion/screens/companion_settings_screen.dart';
+import '../../ai_companion/widgets/voice_mic_button.dart';
 import '../providers/mascot_provider.dart';
 import '../../../core/widgets/custom_back_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isTyping = false;
+  bool _isVoiceListening = false;
   String? _lastTopic; // Untuk menjaga kontinuitas konteks percakapan
 
   late List<_ChatMessageItem> _messages;
@@ -735,45 +737,92 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           top: BorderSide(color: Color(0xFFE5EDE0), width: 1),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F6EE),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFD6DEC9)),
-              ),
-              child: TextField(
-                controller: _textController,
-                textInputAction: TextInputAction.send,
-                onSubmitted: _handleSend,
-                decoration: InputDecoration(
-                  hintText: 'Tulis pesan untuk ${assistant.name}...',
-                  hintStyle: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: const Color(0xFF9E9E9E),
-                  ),
-                  border: InputBorder.none,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_isVoiceListening)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFDC2626),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Mendengarkan (Bahasa Indonesia)...',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFDC2626),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7F6EE),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFD6DEC9)),
+                    ),
+                    child: TextField(
+                      controller: _textController,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: _handleSend,
+                      maxLines: 3,
+                      minLines: 1,
+                      decoration: InputDecoration(
+                        hintText: 'Tulis pesan untuk ${assistant.name}...',
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: const Color(0xFF9E9E9E),
+                        ),
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                VoiceMicButton(
+                  textController: _textController,
+                  size: 44,
+                  onListeningChanged: (listening) {
+                    if (mounted) {
+                      setState(() => _isVoiceListening = listening);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF518427),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    onPressed: () => _handleSend(_textController.text),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: Color(0xFF518427),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
-              onPressed: () => _handleSend(_textController.text),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

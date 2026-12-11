@@ -1384,7 +1384,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 padding: const EdgeInsets.all(7),
                 child: Image.asset(
-                  'assets/icon/vector.png',
+                  'assets/icon/Vector.png',
                   width: 22,
                   height: 22,
                   color: isFriday ? const Color(0xFF92400E) : const Color(0xFF518427),

@@ -45,6 +45,15 @@ class QuranProvider extends ChangeNotifier {
     loadSurahList();
   }
 
+  /// Muat ulang state bacaan dari StorageService (setelah Restore Backup)
+  Future<void> reloadFromStorage() async {
+    _recentSurahNumber = _storageService.getRecentSurahNumber();
+    _recentSurahName = _storageService.getRecentSurahName();
+    _recentAyahNumber = _storageService.getRecentAyahNumber();
+    _recentProgress = _storageService.getRecentProgress();
+    notifyListeners();
+  }
+
   // Getters
   StorageService get storageService => _storageService;
   QuranVerse get currentVerse => _currentVerse ?? QuranVerse.defaultVerse();

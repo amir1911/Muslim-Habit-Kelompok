@@ -706,6 +706,11 @@ class HabitProvider extends ChangeNotifier {
     }
   }
 
+  /// Muat ulang seluruh state dari SharedPreferences (misal setelah Restore Backup)
+  Future<void> reloadFromStorage() async {
+    _loadState();
+  }
+
   void _loadState() async {
     _userPoints = _storageService.getUserPoints() > 0 ? _storageService.getUserPoints() : 10;
     _userLevel = _storageService.getUserLevel();

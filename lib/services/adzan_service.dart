@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../models/prayer_alarm_model.dart';
 import '../models/prayer_schedule.dart';
 import 'storage_service.dart';
 
@@ -27,6 +30,7 @@ class AdzanService extends ChangeNotifier {
   // Audio Player Adzan
   final AudioPlayer _audioPlayer = AudioPlayer();
   final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+  static const MethodChannel _alarmChannel = MethodChannel('com.muslimhabit/alarm_engine');
 
   // Asset Audio Adzan sesuai instruksi
   static const String subuhAudioAsset = 'assets/audio/adzan shubuh.mp3';
@@ -72,10 +76,18 @@ class AdzanService extends ChangeNotifier {
     if (_isInitialized) return;
     _storageService = storageService;
 
-    // Inisialisasi TimeZone
+    // Inisialisasi TimeZone lokal perangkat
     try {
       tz.initializeTimeZones();
-    } catch (_) {}
+      final tzId = await _alarmChannel.invokeMethod<String>('getLocalTimeZoneId');
+      if (tzId != null && tzId.isNotEmpty) {
+        tz.setLocalLocation(tz.getLocation(tzId));
+      }
+    } catch (_) {
+      try {
+        tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+      } catch (_) {}
+    }
 
     // Inisialisasi notifikasi lokal
     const androidSettings = AndroidInitializationSettings('@mipmap/launcher_icon');
@@ -271,22 +283,41 @@ class AdzanService extends ChangeNotifier {
     }
   }
 
-  /// Hentikan adzan yang sedang berbunyi
+  /// Hentikan adzan yang sedang berbunyi tanpa menghilangkan notifikasi informasi shalat
   Future<void> stopAdzan() async {
+    final stoppedPrayerName = _currentPrayerName ?? 'Salat';
     try {
       await _audioPlayer.stop();
     } catch (_) {}
+    try {
+      await _alarmChannel.invokeMethod('stopNativeAudio');
+    } catch (_) {}
+
     _isPlaying = false;
     _currentPrayerName = null;
     _currentPrayerKey = null;
     notifyListeners();
 
-    // Hapus notifikasi pemutaran aktif dan notifikasi alarm adzan yang sedang berbunyi
+    // Perbarui notifikasi agar tetap dapat dilihat oleh pengguna setelah suara dihentikan
     try {
-      await _notifications.cancel(999);
-      for (final id in [201, 202, 203, 204, 205]) {
-        await _notifications.cancel(id);
-      }
+      const androidDetails = AndroidNotificationDetails(
+        'adzan_active_playback',
+        'Pemutaran Adzan Aktif',
+        channelDescription: 'Menampilkan status pemutaran adzan yang sedang berlangsung',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        ongoing: false,
+        autoCancel: true,
+        playSound: false,
+        enableVibration: false,
+      );
+      const details = NotificationDetails(android: androidDetails);
+      await _notifications.show(
+        999,
+        'Waktu Salat $stoppedPrayerName Telah Tiba 🕋',
+        'Suara adzan dihentikan. Selamat menunaikan ibadah salat.',
+        details,
+      );
     } catch (_) {}
   }
 
@@ -395,10 +426,48 @@ class AdzanService extends ChangeNotifier {
         scheduledDate: scheduledDate,
         isSubuh: isSubuh,
       );
+
+      // 3. Jadwalkan Alarm Kustom Salat (jika pengguna mengatur jam alarm khusus)
+      final rawAlarmJson = _storageService!.getPrayerAlarmConfig(key);
+      if (rawAlarmJson != null && rawAlarmJson.isNotEmpty) {
+        try {
+          final alarmModel = PrayerAlarmModel.fromJson(
+            jsonDecode(rawAlarmJson) as Map<String, dynamic>,
+          );
+          if (alarmModel.isAlarmActive) {
+            final customParts = _parseTimeString(alarmModel.customTime);
+            var customDate = DateTime(
+              now.year,
+              now.month,
+              now.day,
+              customParts[0],
+              customParts[1],
+            );
+            if (customDate.isBefore(now)) {
+              customDate = customDate.add(const Duration(days: 1));
+            }
+            // Jadwalkan terpisah jika jam kustom berbeda dari jam adzan utama
+            if (customParts[0] != parts[0] || customParts[1] != parts[1]) {
+              final customDateKey =
+                  '${customDate.year}-${customDate.month.toString().padLeft(2, '0')}-${customDate.day.toString().padLeft(2, '0')}';
+              await _alarmChannel.invokeMethod('scheduleNativeAlarm', {
+                'id': id + 500,
+                'alarmType': 'alarm',
+                'prayerKey': '${key}_custom',
+                'title': 'Alarm Salat $name ⏰',
+                'body': 'Pengingat alarm salat $name (${alarmModel.customTime}).',
+                'soundName': isSubuh ? 'adzan_shubuh' : 'adzan',
+                'triggerAtMillis': customDate.millisecondsSinceEpoch,
+                'dateKey': customDateKey,
+              });
+            }
+          }
+        } catch (_) {}
+      }
     }
   }
 
-  /// Jadwalkan alarm adzan dengan suara native (ketika aplikasi ditutup/layar mati)
+  /// Jadwalkan alarm adzan native (memutar audio penuh via AlarmManager + ForegroundService)
   Future<void> _scheduleAdzanAlarm({
     required int id,
     required String prayerKey,
@@ -406,9 +475,30 @@ class AdzanService extends ChangeNotifier {
     required DateTime scheduledDate,
     required bool isSubuh,
   }) async {
+    final soundName = isSubuh ? 'adzan_shubuh' : 'adzan';
+    final dateKey =
+        '${scheduledDate.year}-${scheduledDate.month.toString().padLeft(2, '0')}-${scheduledDate.day.toString().padLeft(2, '0')}';
+
+    // Jadwalkan melalui Native AlarmManager + AlarmAudioService agar audio penuh
+    // tetap berbunyi saat aplikasi ditutup atau layar terkunci.
+    try {
+      await _alarmChannel.invokeMethod('scheduleNativeAlarm', {
+        'id': id,
+        'alarmType': 'adzan',
+        'prayerKey': prayerKey,
+        'title': 'Waktu Salat $prayerName Telah Tiba 🕋',
+        'body': 'Adzan $prayerName sedang berkumandang. Mari tunaikan salat tepat waktu.',
+        'soundName': soundName,
+        'triggerAtMillis': scheduledDate.millisecondsSinceEpoch,
+        'dateKey': dateKey,
+      });
+      return;
+    } catch (e) {
+      debugPrint('[AdzanService] Native schedule failed, using zonedSchedule fallback: $e');
+    }
+
     final channelId = isSubuh ? 'adzan_subuh_channel_v2' : 'adzan_regular_channel_v2';
     final channelName = isSubuh ? 'Adzan Subuh Otomatis' : 'Adzan Salat Otomatis';
-    final soundName = isSubuh ? 'adzan_shubuh' : 'adzan';
 
     final androidDetails = AndroidNotificationDetails(
       channelId,
@@ -455,7 +545,6 @@ class AdzanService extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('Error scheduling exact alarm for $prayerName: $e');
-      // Fallback jika exact alarm tidak diizinkan oleh sistem
       try {
         await _notifications.zonedSchedule(
           id,
@@ -506,12 +595,19 @@ class AdzanService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Batalkan seluruh jadwal adzan
+  /// Batalkan seluruh jadwal adzan & alarm kustom salat
   Future<void> cancelAllAlarms() async {
-    final ids = [201, 202, 203, 204, 205, 1201, 1202, 1203, 1204, 1205];
+    final ids = [
+      201, 202, 203, 204, 205,
+      701, 702, 703, 704, 705,
+      1201, 1202, 1203, 1204, 1205,
+    ];
     for (final id in ids) {
       try {
         await _notifications.cancel(id);
+      } catch (_) {}
+      try {
+        await _alarmChannel.invokeMethod('cancelNativeAlarm', {'id': id});
       } catch (_) {}
     }
   }

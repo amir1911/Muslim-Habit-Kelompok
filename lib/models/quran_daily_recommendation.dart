@@ -20,22 +20,10 @@ class QuranDailyRecommendation {
     required this.hadithReference,
   });
 
-  /// Mengambil rekomendasi surah berdasarkan tanggal kalender perangkat
+  /// Mengambil rekomendasi surah berdasarkan tanggal kalender perangkat lokal
   static QuranDailyRecommendation getForDate(DateTime date) {
     switch (date.weekday) {
-      case DateTime.friday: // 5 - Khusus Hari Jumat selalu Surah Al-Kahf
-        return const QuranDailyRecommendation(
-          dayOfWeek: DateTime.friday,
-          dayName: 'Jumat',
-          surahNumber: 18,
-          surahName: 'Al-Kahf',
-          surahTranslation: 'Penghuni Gua',
-          totalVerses: 110,
-          keutamaan:
-              'Barangsiapa membaca Surah Al-Kahf pada hari Jumat, niscaya akan dipancarkan cahaya baginya antara dua Jumat.',
-          hadithReference: 'HR. An-Nasa\'i, Al-Baihaqi & Al-Hakim',
-        );
-      case DateTime.monday: // 1
+      case DateTime.monday: // 1 - Senin: Surah Ar-Rahman
         return const QuranDailyRecommendation(
           dayOfWeek: DateTime.monday,
           dayName: 'Senin',
@@ -47,22 +35,34 @@ class QuranDailyRecommendation {
               'Dikenal sebagai Arus Al-Qur\'an (Pengantin Al-Qur\'an), mengingatkan limpahan nikmat dan karunia Allah bagi hamba-Nya.',
           hadithReference: 'HR. Al-Baihaqi',
         );
-      case DateTime.tuesday: // 2
+      case DateTime.tuesday: // 2 - Selasa: Surah Ad-Dukhan
         return const QuranDailyRecommendation(
           dayOfWeek: DateTime.tuesday,
           dayName: 'Selasa',
+          surahNumber: 44,
+          surahName: 'Ad-Dukhan',
+          surahTranslation: 'Kabut',
+          totalVerses: 59,
+          keutamaan:
+              'Mengingatkan kebesaran wahyu Allah di malam penuh berkah serta janji ampunan dan rahmat bagi orang-orang beriman.',
+          hadithReference: 'HR. At-Tirmidzi',
+        );
+      case DateTime.wednesday: // 3 - Rabu: Surah Al-Waqiah
+        return const QuranDailyRecommendation(
+          dayOfWeek: DateTime.wednesday,
+          dayName: 'Rabu',
           surahNumber: 56,
-          surahName: 'Al-Waqi\'ah',
+          surahName: 'Al-Waqiah',
           surahTranslation: 'Hari Kiamat',
           totalVerses: 96,
           keutamaan:
               'Dianjurkan dibaca untuk melapangkan pintu rezeki, meneguhkan tawakal, dan mengingat kebesaran hari pembalasan.',
           hadithReference: 'HR. Ibnu Asakir',
         );
-      case DateTime.wednesday: // 3
+      case DateTime.thursday: // 4 - Kamis: Surah Yasin
         return const QuranDailyRecommendation(
-          dayOfWeek: DateTime.wednesday,
-          dayName: 'Rabu',
+          dayOfWeek: DateTime.thursday,
+          dayName: 'Kamis',
           surahNumber: 36,
           surahName: 'Yasin',
           surahTranslation: 'Yasin',
@@ -71,10 +71,35 @@ class QuranDailyRecommendation {
               'Jantungnya Al-Qur\'an, membacanya mendatangkan ketenangan hati, pahala berlipat, dan kebaikan hidup.',
           hadithReference: 'HR. At-Tirmidzi & Ad-Darimi',
         );
-      case DateTime.thursday: // 4
+      case DateTime.friday: // 5 - Jumat: Surah Al-Kahfi
         return const QuranDailyRecommendation(
-          dayOfWeek: DateTime.thursday,
-          dayName: 'Kamis',
+          dayOfWeek: DateTime.friday,
+          dayName: 'Jumat',
+          surahNumber: 18,
+          surahName: 'Al-Kahfi',
+          surahTranslation: 'Penghuni Gua',
+          totalVerses: 110,
+          keutamaan:
+              'Barangsiapa membaca Surah Al-Kahfi pada hari Jumat, niscaya akan dipancarkan cahaya baginya antara dua Jumat.',
+          hadithReference: 'HR. An-Nasa\'i, Al-Baihaqi & Al-Hakim',
+        );
+      case DateTime.saturday: // 6 - Sabtu: Surah Al-Hasyr
+        return const QuranDailyRecommendation(
+          dayOfWeek: DateTime.saturday,
+          dayName: 'Sabtu',
+          surahNumber: 59,
+          surahName: 'Al-Hasyr',
+          surahTranslation: 'Pengusiran',
+          totalVerses: 24,
+          keutamaan:
+              'Memuat ayat-ayat agung Asmaul Husna di akhir surah yang menumbuhkan ketakwaan, dzikir, dan pengharapan rahmat Allah.',
+          hadithReference: 'HR. At-Tirmidzi & Ahmad',
+        );
+      case DateTime.sunday: // 7 - Minggu: Surah Al-Mulk
+      default:
+        return const QuranDailyRecommendation(
+          dayOfWeek: DateTime.sunday,
+          dayName: 'Minggu',
           surahNumber: 67,
           surahName: 'Al-Mulk',
           surahTranslation: 'Kerajaan',
@@ -82,31 +107,6 @@ class QuranDailyRecommendation {
           keutamaan:
               'Surah pembela dan penyelamat dari siksa kubur, yang terus memohonkan ampunan hingga pembacanya diampuni Allah.',
           hadithReference: 'HR. Abu Dawud, At-Tirmidzi & An-Nasa\'i',
-        );
-      case DateTime.saturday: // 6
-        return const QuranDailyRecommendation(
-          dayOfWeek: DateTime.saturday,
-          dayName: 'Sabtu',
-          surahNumber: 32,
-          surahName: 'As-Sajdah',
-          surahTranslation: 'Sujud',
-          totalVerses: 30,
-          keutamaan:
-              'Membimbing manusia merenungi penciptaan, keagungan wahyu Ilahi, dan kebahagiaan hakiki penghuni surga.',
-          hadithReference: 'HR. Ahmad & At-Tirmidzi',
-        );
-      case DateTime.sunday: // 7
-      default:
-        return const QuranDailyRecommendation(
-          dayOfWeek: DateTime.sunday,
-          dayName: 'Minggu',
-          surahNumber: 112,
-          surahName: 'Al-Ikhlas',
-          surahTranslation: 'Keesaan Allah',
-          totalVerses: 4,
-          keutamaan:
-              'Surah yang sebanding dengan sepertiga Al-Qur\'an dalam memurnikan tauhid dan mengagungkan nama Allah.',
-          hadithReference: 'HR. Bukhari & Muslim',
         );
     }
   }
