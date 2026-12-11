@@ -85,12 +85,14 @@ void main() {
 
       habitProvider.markFeatureHabitCompleted('doa');
       habitProvider.markFeatureHabitCompleted('quran');
+      habitProvider.markFeatureHabitCompleted('puasa');
 
       final doaDone = habitProvider.allHabits
           .where((h) => h.categoryGroup == 'Doa' && h.isCompleted)
           .length;
       expect(doaDone, 1);
       expect(habitProvider.allHabits.firstWhere((h) => h.id == 'target_baca').isCompleted, isTrue);
+      expect(habitProvider.allHabits.firstWhere((h) => h.id == 'puasa').isCompleted, isTrue);
     });
 
     test('Lewat tengah malam, centang kemarin tidak tersalin ke hari ini', () async {

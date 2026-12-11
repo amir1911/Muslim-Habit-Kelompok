@@ -6,6 +6,7 @@ import '../../core/widgets/custom_back_button.dart';
 import '../../models/fasting_plan.dart';
 import '../../models/puasa_api_model.dart';
 import '../../providers/fasting_provider.dart';
+import '../../providers/habit_provider.dart';
 import 'tambah_puasa_screen.dart';
 import 'pengaturan_alarm_puasa_screen.dart';
 import 'tidak_puasa_screen.dart';
@@ -629,8 +630,12 @@ class PuasaScreen extends StatelessWidget {
               title: const Text('Tandai Puasa Selesai'),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
+                final habitProvider = context.read<HabitProvider>();
                 Navigator.pop(context);
                 final done = await provider.markCompleted(plan.id);
+                if (done && DateUtils.isSameDay(plan.date, DateTime.now())) {
+                  habitProvider.markFeatureHabitCompleted('puasa');
+                }
                 if (!done) {
                   messenger.showSnackBar(
                     const SnackBar(

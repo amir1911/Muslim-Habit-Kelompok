@@ -567,7 +567,7 @@ class HabitProvider extends ChangeNotifier {
   static const Set<String> _defaultHabitIds = {
     'subuh', 'dhuha', 'dzikir_pagi', 'doa_pagi', 'dzuhur', 'dzikir_siang',
     'ashar', 'puasa', 'maghrib', 'dzikir_petang', 'tilawah', 'isya',
-    'tahiyyatul_masjid', 'target_baca'
+    'tahajjud', 'doa_malam', 'tahiyyatul_masjid', 'target_baca'
   };
 
   // Tambah Habit Baru
