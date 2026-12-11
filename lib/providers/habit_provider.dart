@@ -111,9 +111,8 @@ class HabitProvider extends ChangeNotifier {
       timeSuggestion: '04:45 WIB',
       timeSlot: 'pagi',
       scheduledTime: '04:45 AM',
-      recordedTime: '05:10 AM',
       frequency: '1x Setiap Hari',
-      isCompleted: true,
+      isCompleted: false,
       streak: 17,
     ),
     HabitItem(
@@ -742,14 +741,14 @@ class HabitProvider extends ChangeNotifier {
       }
     } catch (_) {}
 
-    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr);
-    if (completedToday.isNotEmpty) {
-      for (int i = 0; i < _habits.length; i++) {
-        final h = _habits[i];
-        final done = completedToday.contains(h.id);
-        if (done) {
-          _habits[i] = h.copyWith(isCompleted: true, recordedTime: h.recordedTime ?? '05:10 AM');
-        }
+    // Status selesai hari ini selalu diambil dari penyimpanan, termasuk yang
+    // belum selesai, agar data hari sebelumnya / hasil restore tidak terbawa.
+    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr).toSet();
+    for (int i = 0; i < _habits.length; i++) {
+      final h = _habits[i];
+      final done = completedToday.contains(h.id);
+      if (h.isCompleted != done) {
+        _habits[i] = h.copyWith(isCompleted: done);
       }
     }
 
