@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/utils/hijri_helper.dart';
 import '../../models/habit_item.dart';
 import '../../providers/habit_provider.dart';
@@ -931,21 +930,55 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   ),
                 ),
 
-                // Toggle Notifikasi Lonceng
-                IconButton(
-                  icon: Icon(
-                    item.isMuted
-                        ? Icons.notifications_off_outlined
-                        : Icons.notifications_active_rounded,
-                    color: item.isMuted
-                        ? const Color(0xFFA0ABA0)
-                        : const Color(0xFF518427),
-                    size: 20,
-                  ),
-                  onPressed: () {
+                // Toggle Notifikasi Lonceng (Per-habit Notification)
+                InkWell(
+                  onTap: () {
                     HapticFeedback.lightImpact();
+                    final willMute = !item.isMuted;
                     habitProv.toggleMute(item.id);
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          willMute
+                              ? 'Pengingat "${item.title}" dinonaktifkan.'
+                              : 'Pengingat "${item.title}" diaktifkan.',
+                          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                        duration: const Duration(milliseconds: 1400),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: willMute ? const Color(0xFF6B7280) : const Color(0xFF518427),
+                      ),
+                    );
                   },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: item.isMuted
+                          ? const Color(0xFFF3F4F1)
+                          : const Color(0xFFEAF5E4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: item.isMuted
+                            ? const Color(0xFFE2E6DF)
+                            : const Color(0xFFC7E2B4),
+                        width: 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        item.isMuted
+                            ? Icons.notifications_off_outlined
+                            : Icons.notifications_active_rounded,
+                        color: item.isMuted
+                            ? const Color(0xFFA0ABA0)
+                            : const Color(0xFF518427),
+                        size: 18,
+                      ),
+                    ),
+                  ),
                 ),
 
                 // Chevron Kanan

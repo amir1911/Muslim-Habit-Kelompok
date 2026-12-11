@@ -211,10 +211,25 @@ class _HafalanPracticeScreenState extends State<HafalanPracticeScreen> {
   }
 
   void _toggleLoop() {
+    HapticFeedback.lightImpact();
     setState(() {
       _isLooping = !_isLooping;
     });
     _audioPlayer.setLoopMode(_isLooping ? LoopMode.one : LoopMode.off);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isLooping
+              ? 'Mode Pengulangan Aktif: Audio ayat akan berulang otomatis'
+              : 'Mode Pengulangan Nonaktif',
+          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+        duration: const Duration(milliseconds: 1400),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _isLooping ? const Color(0xFF518427) : const Color(0xFF6B7280),
+      ),
+    );
   }
 
   Future<void> _incrementRepetition() async {
@@ -391,7 +406,6 @@ class _HafalanPracticeScreenState extends State<HafalanPracticeScreen> {
       case HafalanStatus.sedangDipelajari:
         return const Color(0xFF2E7D32);
       case HafalanStatus.belumDipelajari:
-      default:
         return const Color(0xFF78909C);
     }
   }
@@ -592,23 +606,33 @@ class _HafalanPracticeScreenState extends State<HafalanPracticeScreen> {
               ),
               const SizedBox(width: 20),
 
-              // Tombol Pengulangan Audio (Loop)
+              // Tombol Pengulangan Audio (Loop / Repeat)
               InkWell(
                 onTap: _toggleLoop,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
+                borderRadius: BorderRadius.circular(22),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
                     color: _isLooping
                         ? Colors.white
-                        : Colors.white.withValues(alpha: 0.2),
+                        : Colors.white.withValues(alpha: 0.22),
                     shape: BoxShape.circle,
+                    boxShadow: _isLooping
+                        ? [
+                            BoxShadow(
+                              color: Colors.white.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
                   ),
                   child: Center(
                     child: Icon(
-                      Icons.repeat_rounded,
-                      size: 22,
+                      _isLooping ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                      size: 24,
                       color: _isLooping ? const Color(0xFF518427) : Colors.white,
                     ),
                   ),

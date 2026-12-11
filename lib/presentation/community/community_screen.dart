@@ -10,11 +10,11 @@ import 'tambah_teman_screen.dart';
 import 'temukan_komunitas_screen.dart';
 import 'buat_komunitas_screen.dart';
 import 'detail_komunitas_screen.dart';
-import 'notifikasi_community_screen.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
 import '../../providers/habit_provider.dart';
+import '../shell/main_navigation_shell.dart';
 
 class CommunityScreen extends StatelessWidget {
   const CommunityScreen({super.key});
@@ -64,23 +64,32 @@ class CommunityScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 16, 8),
       child: Row(
         children: [
-          // Back button dengan jarak horizontal yang konsisten
-          if (Navigator.canPop(context)) ...[
-            const Padding(
-              padding: EdgeInsets.only(right: 6),
-              child: CustomBackButton(
-                isLightBackground: true,
-              ),
+          // Back button selalu aktif dengan navigasi stack yang benar
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: CustomBackButton(
+              isLightBackground: true,
+              size: 38,
+              iconSize: 18,
+              onTap: () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                } else {
+                  final popped = MainNavigationShell.popTabOrPrevious(context);
+                  if (!popped) {
+                    MainNavigationShell.switchToTab(context, 0);
+                  }
+                }
+              },
             ),
-            const SizedBox(width: 4),
-          ],
+          ),
 
           Text(
             'Komunitas',
-            style: GoogleFonts.inter(
+            style: GoogleFonts.plusJakartaSans(
               fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1E293B),
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF518427),
             ),
           ),
           const Spacer(),

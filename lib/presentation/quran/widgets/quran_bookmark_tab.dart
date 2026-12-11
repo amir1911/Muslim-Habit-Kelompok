@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/quran_provider.dart';
 import '../surah_detail_screen.dart';
+import 'islamic_star_badge.dart';
 
 class QuranBookmarkTab extends StatelessWidget {
   const QuranBookmarkTab({super.key});
@@ -163,23 +164,9 @@ class QuranBookmarkTab extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8EEE0),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$surahNumber',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1E3710),
-                      ),
-                    ),
-                  ),
+                IslamicStarBadge(
+                  number: surahNumber,
+                  size: 40,
                 ),
                 const SizedBox(width: 14),
                 Expanded(

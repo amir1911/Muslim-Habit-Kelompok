@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,6 +9,8 @@ import '../../ai_companion/models/chat_message.dart';
 import '../../ai_companion/services/ai_model_service.dart';
 import '../../ai_companion/screens/companion_settings_screen.dart';
 import '../providers/mascot_provider.dart';
+import '../../../core/widgets/custom_back_button.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _ChatMessageItem {
   final String text;
@@ -137,8 +138,24 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               ))
           .toList();
 
+      // Sesuaikan pesan berdasarkan preferensi bahasa dan nada bicara pengguna
+      String effectiveQuery = query;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final prefLang = prefs.getString('companion_pref_language') ?? 'Bahasa Indonesia';
+        final prefTone = prefs.getString('companion_pref_tone') ?? 'Ramah & Ceria';
+
+        if (prefLang == 'English') {
+          effectiveQuery = '$query\n(Instruction: Please reply in clear, friendly English with $prefTone tone)';
+        } else if (prefLang.contains('Arab')) {
+          effectiveQuery = '$query\n(Instruction: Please reply in Arabic العربية الفصحى with $prefTone tone)';
+        } else if (prefTone != 'Ramah & Ceria') {
+          effectiveQuery = '$query\n(Instruction: Jawablah dengan gaya nada bicara $prefTone)';
+        }
+      } catch (_) {}
+
       final res = await AIModelService().sendMessage(
-        userMessage: query,
+        userMessage: effectiveQuery,
         conversationHistory: history,
         companionId: assistant.id,
         userName: habitProv.userName,
@@ -508,15 +525,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
       ),
       child: Row(
         children: [
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            icon: const Icon(
-              Icons.chevron_left_rounded,
-              color: Color(0xFF2E5714),
-              size: 28,
-            ),
-            onPressed: () => Navigator.pop(context),
+          const CustomBackButton(
+            isLightBackground: true,
+            size: 36,
+            iconSize: 18,
           ),
           const SizedBox(width: 12),
 

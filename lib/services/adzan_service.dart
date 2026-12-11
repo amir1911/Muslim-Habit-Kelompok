@@ -8,6 +8,16 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/prayer_schedule.dart';
 import 'storage_service.dart';
 
+/// Top-level background notification response handler
+@pragma('vm:entry-point')
+void adzanBackgroundNotificationResponse(NotificationResponse response) {
+  if (response.actionId == 'STOP_ADZAN' ||
+      response.payload == 'STOP' ||
+      response.payload?.startsWith('adzan_') == true) {
+    AdzanService().stopAdzan();
+  }
+}
+
 /// Service koordinasi pemutaran dan penjadwalan Adzan Otomatis
 class AdzanService extends ChangeNotifier {
   static final AdzanService _instance = AdzanService._internal();
@@ -27,6 +37,7 @@ class AdzanService extends ChangeNotifier {
   bool _isPlaying = false;
   String? _currentPrayerName;
   String? _currentPrayerKey;
+  String? _lastCheckedMinute;
   Timer? _minuteTicker;
   PrayerSchedule? _lastSchedule;
   StorageService? _storageService;
@@ -82,10 +93,13 @@ class AdzanService extends ChangeNotifier {
     await _notifications.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        if (response.actionId == 'STOP_ADZAN' || response.payload == 'STOP') {
+        if (response.actionId == 'STOP_ADZAN' ||
+            response.payload == 'STOP' ||
+            response.payload?.startsWith('adzan_') == true) {
           stopAdzan();
         }
       },
+      onDidReceiveBackgroundNotificationResponse: adzanBackgroundNotificationResponse,
     );
 
     // Setup Notification Channels khusus untuk Adzan dengan Raw Sound
@@ -173,12 +187,11 @@ class AdzanService extends ChangeNotifier {
     if (!autoEnabled) return;
 
     final now = DateTime.now();
-    // Hanya cek pada detik awal setiap menit (0-3) untuk efisiensi dan kepastian
-    if (now.second > 3) return;
-
     final todayKey = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final currentTimeStr =
+    final currentMinuteStr =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    if (_lastCheckedMinute == currentMinuteStr) return;
 
     final prayers = {
       'subuh': {'name': 'Subuh', 'time': _lastSchedule!.subuh},
@@ -191,9 +204,12 @@ class AdzanService extends ChangeNotifier {
     for (final entry in prayers.entries) {
       final key = entry.key;
       final name = entry.value['name']!;
-      final prayerTime = entry.value['time']!;
+      final rawPrayerTime = entry.value['time']!;
+      final cleanPrayerTime = _cleanTimeString(rawPrayerTime);
 
-      if (prayerTime == currentTimeStr) {
+      if (cleanPrayerTime == currentMinuteStr) {
+        _lastCheckedMinute = currentMinuteStr;
+
         // Cek apakah adzan untuk sholat ini diaktifkan
         final prayerEnabled = _storageService!.getAdzanPrayerEnabled(key);
         if (!prayerEnabled) continue;
@@ -265,9 +281,12 @@ class AdzanService extends ChangeNotifier {
     _currentPrayerKey = null;
     notifyListeners();
 
-    // Hapus notifikasi pemutaran aktif
+    // Hapus notifikasi pemutaran aktif dan notifikasi alarm adzan yang sedang berbunyi
     try {
       await _notifications.cancel(999);
+      for (final id in [201, 202, 203, 204, 205]) {
+        await _notifications.cancel(id);
+      }
     } catch (_) {}
   }
 
@@ -529,11 +548,25 @@ class AdzanService extends ChangeNotifier {
 
   List<int> _parseTimeString(String timeStr) {
     try {
+      final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(timeStr);
+      if (match != null) {
+        return [int.parse(match.group(1)!), int.parse(match.group(2)!)];
+      }
       final parts = timeStr.trim().split(':');
-      return [int.parse(parts[0]), int.parse(parts[1])];
+      return [int.parse(parts[0].trim()), int.parse(parts[1].trim())];
     } catch (_) {
       return [12, 0];
     }
+  }
+
+  String _cleanTimeString(String raw) {
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(raw);
+    if (match != null) {
+      final h = match.group(1)!.padLeft(2, '0');
+      final m = match.group(2)!;
+      return '$h:$m';
+    }
+    return raw.trim();
   }
 
   @override

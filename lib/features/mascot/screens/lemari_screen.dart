@@ -431,8 +431,14 @@ class _LemariScreenState extends State<LemariScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Row(
         children: [
-          // Tombol Kembali Standar Muslim Habit
-          const CustomBackButton(),
+          // Tombol Kembali Berdesain Lingkaran Hijau Muslim Habit
+          CustomBackButton(
+            isLightBackground: true,
+            size: 40,
+            iconSize: 18,
+            backgroundColor: const Color(0xFF518427),
+            iconColor: Colors.white,
+          ),
           const SizedBox(width: 8),
 
           // Judul "Kostum & Aksesoris" – Expanded agar fleksibel dan tidak pernah overflow

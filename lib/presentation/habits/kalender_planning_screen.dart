@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/utils/hijri_helper.dart';
 import '../../models/habit_item.dart';
+import '../../models/hari_besar_model.dart';
+import '../../services/kalender_islam_service.dart';
 import '../../providers/habit_provider.dart';
 import 'services/habit_navigation_helper.dart';
 import 'widgets/edit_plan_bottom_sheet.dart';
@@ -32,6 +34,10 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
   Timer? _clockTimer;
   String _currentTime = '';
 
+  // Data Hari Besar Islam & Nasional dari API
+  List<HariBesarItem> _hariBesarList = [];
+  bool _isLoadingHariBesar = false;
+
   // Expansion states untuk 4 accordion
   bool _pagiExpanded = true;
   bool _siangExpanded = false;
@@ -47,6 +53,8 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
     _currentYear = now.year;
     _currentTime = DateFormat('HH:mm').format(now);
 
+    _loadHariBesar();
+
     // Update jam aktual setiap 30 detik
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) {
@@ -55,6 +63,21 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
         });
       }
     });
+  }
+
+  void _loadHariBesar() async {
+    setState(() => _isLoadingHariBesar = true);
+    try {
+      final list = await KalenderIslamService().getHariBesar(year: _currentYear);
+      if (mounted) {
+        setState(() {
+          _hariBesarList = list;
+          _isLoadingHariBesar = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingHariBesar = false);
+    }
   }
 
   @override
@@ -387,6 +410,7 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                             GestureDetector(
                               onTap: () {
                                 HapticFeedback.lightImpact();
+                                final oldYear = _currentYear;
                                 setState(() {
                                   if (_currentMonth == 1) {
                                     _currentMonth = 12;
@@ -395,6 +419,9 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                                     _currentMonth--;
                                   }
                                 });
+                                if (_currentYear != oldYear) {
+                                  _loadHariBesar();
+                                }
                               },
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
@@ -405,6 +432,7 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                             GestureDetector(
                               onTap: () {
                                 HapticFeedback.lightImpact();
+                                final oldYear = _currentYear;
                                 setState(() {
                                   if (_currentMonth == 12) {
                                     _currentMonth = 1;
@@ -413,6 +441,9 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                                     _currentMonth++;
                                   }
                                 });
+                                if (_currentYear != oldYear) {
+                                  _loadHariBesar();
+                                }
                               },
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
@@ -452,6 +483,82 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
               ),
 
               const SizedBox(height: 22),
+
+              // ── BANNER HARI BESAR ISLAM / NASIONAL DARI API ──
+              Builder(
+                builder: (context) {
+                  final selectedHoliday = KalenderIslamService().findForDate(_selectedDate, _hariBesarList);
+                  if (selectedHoliday == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: selectedHoliday.isIslamic
+                            ? const Color(0xFFF0FDF4)
+                            : const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: selectedHoliday.isIslamic
+                              ? const Color(0xFFBBF7D0)
+                              : const Color(0xFFFECACA),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: selectedHoliday.isIslamic
+                                  ? const Color(0xFFDCFCE7)
+                                  : const Color(0xFFFEE2E2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              selectedHoliday.isIslamic
+                                  ? Icons.mosque_rounded
+                                  : Icons.flag_rounded,
+                              size: 20,
+                              color: selectedHoliday.isIslamic
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFDC2626),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selectedHoliday.categoryLabel.isNotEmpty
+                                      ? selectedHoliday.categoryLabel
+                                      : (selectedHoliday.isIslamic ? 'Hari Besar Islam' : 'Hari Libur Nasional'),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selectedHoliday.isIslamic
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB91C1C),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  selectedHoliday.title,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF1F2937),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
 
               // ── 3. BAGIAN "HABBIT HARI INI" / TANGGAL TERPILIH ──
               Row(
@@ -571,6 +678,9 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
 
         final hijriDate = HijriHelper.fromGregorian(DateTime(_currentYear, _currentMonth, dayNum));
 
+        final cellDate = DateTime(_currentYear, _currentMonth, dayNum);
+        final holiday = KalenderIslamService().findForDate(cellDate, _hariBesarList);
+
         return GestureDetector(
           onTap: () {
             HapticFeedback.selectionClick();
@@ -585,7 +695,12 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
               borderRadius: BorderRadius.circular(10),
               border: isToday && !isSelected
                   ? Border.all(color: const Color(0xFF55822B), width: 1.5)
-                  : null,
+                  : (holiday != null && !isSelected
+                      ? Border.all(
+                          color: holiday.isIslamic ? const Color(0xFF86EFAC) : const Color(0xFFFECACA),
+                          width: 1.2,
+                        )
+                      : null),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -597,7 +712,9 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     color: isSelected
                         ? Colors.white
-                        : (isToday ? const Color(0xFF55822B) : const Color(0xFF1F2937)),
+                        : (isToday
+                            ? const Color(0xFF55822B)
+                            : (holiday != null && !holiday.isIslamic ? const Color(0xFFDC2626) : const Color(0xFF1F2937))),
                   ),
                 ),
                 Text(
@@ -607,6 +724,19 @@ class _KalenderPlanningScreenState extends State<KalenderPlanningScreen> {
                     color: isSelected ? const Color(0xFFE2EAD8) : const Color(0xFF9CA3AF),
                   ),
                 ),
+                if (holiday != null) ...[
+                  const SizedBox(height: 2),
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0xFFFACC15)
+                          : (holiday.isIslamic ? const Color(0xFF16A34A) : const Color(0xFFDC2626)),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

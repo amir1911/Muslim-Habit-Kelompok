@@ -9,10 +9,14 @@ import '../models/app_notification_model.dart';
 /// Terintegrasi dengan SharedPreferences lokal & Cloud Firestore
 class NotificationProvider extends ChangeNotifier {
   static const String _keyNotifications = 'muslim_habit_notifications_v1';
+  static NotificationProvider? _instance;
+  static NotificationProvider? get instance => _instance;
+
   List<AppNotificationModel> _notifications = [];
   bool _isLoading = false;
 
   NotificationProvider() {
+    _instance = this;
     _loadNotifications();
   }
 
@@ -28,20 +32,73 @@ class NotificationProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final localJson = prefs.getString(_keyNotifications);
+      final Map<String, AppNotificationModel> notifMap = {};
 
       if (localJson != null && localJson.isNotEmpty) {
         final List<dynamic> list = jsonDecode(localJson) as List<dynamic>;
-        _notifications = list
-            .map((item) => AppNotificationModel.fromMap(item as Map<String, dynamic>))
-            .toList();
-      } else {
-        // Seed default notifikasi ibadah & habit awal yang ramah
-        _notifications = _generateInitialNotifications();
-        await _saveLocal();
+        for (final item in list) {
+          final m = AppNotificationModel.fromMap(item as Map<String, dynamic>);
+          notifMap[m.id] = m;
+        }
       }
 
-      // Urutkan dari yang terbaru
-      _notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      // Impor riwayat dari smart_notification_history_v1 jika ada
+      final historyJson = prefs.getString('smart_notification_history_v1');
+      if (historyJson != null && historyJson.isNotEmpty) {
+        try {
+          final List<dynamic> hList = jsonDecode(historyJson) as List<dynamic>;
+          for (final h in hList) {
+            final hMap = h as Map<String, dynamic>;
+            final hId = hMap['id']?.toString() ?? 'hist_${DateTime.now().millisecondsSinceEpoch}';
+            if (!notifMap.containsKey(hId)) {
+              final target = (hMap['target'] ?? '').toString().toLowerCase();
+              AppNotificationCategory cat = AppNotificationCategory.info;
+              if (target.contains('streak')) {
+                cat = AppNotificationCategory.streak;
+              } else if (target.contains('habit') || target.contains('progress')) {
+                cat = AppNotificationCategory.habit;
+              } else if (target.contains('sholat') ||
+                  target.contains('adzan') ||
+                  target.contains('subuh') ||
+                  target.contains('dzuhur') ||
+                  target.contains('ashar') ||
+                  target.contains('maghrib') ||
+                  target.contains('isya') ||
+                  target.contains('dzikir') ||
+                  target.contains('doa') ||
+                  target.contains('sahur') ||
+                  target.contains('imsak') ||
+                  target.contains('puasa')) {
+                cat = AppNotificationCategory.ibadah;
+              }
+
+              final tsStr = hMap['timestamp']?.toString();
+              final ts = tsStr != null ? DateTime.tryParse(tsStr) ?? DateTime.now() : DateTime.now();
+
+              notifMap[hId] = AppNotificationModel(
+                id: hId,
+                title: hMap['title']?.toString() ?? 'Muslim Habbit',
+                message: hMap['body']?.toString() ?? '',
+                category: cat,
+                timestamp: ts,
+                isRead: false,
+              );
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (notifMap.isEmpty) {
+        // Seed default notifikasi ibadah, habit, streak, dan info awal yang ramah
+        for (final s in _generateInitialNotifications()) {
+          notifMap[s.id] = s;
+        }
+      }
+
+      _notifications = notifMap.values.toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      await _saveLocal();
       notifyListeners();
 
       // Sinkronkan dengan Firestore di background
@@ -59,24 +116,88 @@ class NotificationProvider extends ChangeNotifier {
     required String title,
     required String message,
     required AppNotificationCategory category,
+    String? id,
+    DateTime? timestamp,
     String? route,
     Map<String, dynamic>? data,
   }) async {
+    final notifId = id ?? 'notif_${DateTime.now().millisecondsSinceEpoch}';
+    final existingIdx = _notifications.indexWhere((n) => n.id == notifId);
+
     final notif = AppNotificationModel(
-      id: 'notif_${DateTime.now().millisecondsSinceEpoch}',
+      id: notifId,
       title: title,
       message: message,
       category: category,
-      timestamp: DateTime.now(),
+      timestamp: timestamp ?? DateTime.now(),
       isRead: false,
       route: route,
       data: data,
     );
 
-    _notifications.insert(0, notif);
+    if (existingIdx != -1) {
+      _notifications[existingIdx] = notif;
+    } else {
+      _notifications.insert(0, notif);
+    }
+
+    _notifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     notifyListeners();
     await _saveLocal();
     await _syncToFirestore(notif);
+  }
+
+  /// Perekaman notifikasi statis untuk dipanggil dari service apa pun
+  static Future<void> recordNotification({
+    required String title,
+    required String message,
+    required AppNotificationCategory category,
+    String? id,
+    DateTime? timestamp,
+    String? route,
+    Map<String, dynamic>? data,
+  }) async {
+    if (_instance != null) {
+      await _instance!.addNotification(
+        title: title,
+        message: message,
+        category: category,
+        id: id,
+        timestamp: timestamp,
+        route: route,
+        data: data,
+      );
+    } else {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final localJson = prefs.getString(_keyNotifications);
+        List<AppNotificationModel> list = [];
+        if (localJson != null && localJson.isNotEmpty) {
+          final decoded = jsonDecode(localJson) as List;
+          list = decoded.map((e) => AppNotificationModel.fromMap(e as Map<String, dynamic>)).toList();
+        }
+        final notifId = id ?? 'notif_${DateTime.now().millisecondsSinceEpoch}';
+        final idx = list.indexWhere((e) => e.id == notifId);
+        final item = AppNotificationModel(
+          id: notifId,
+          title: title,
+          message: message,
+          category: category,
+          timestamp: timestamp ?? DateTime.now(),
+          isRead: false,
+          route: route,
+          data: data,
+        );
+        if (idx != -1) {
+          list[idx] = item;
+        } else {
+          list.insert(0, item);
+        }
+        await prefs.setString(_keyNotifications, jsonEncode(list.map((e) => e.toMap()).toList()));
+      } catch (e) {
+        debugPrint('[NotificationProvider] recordNotification error: $e');
+      }
+    }
   }
 
   /// Tandai satu notifikasi sebagai sudah dibaca

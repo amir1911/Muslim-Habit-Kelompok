@@ -124,24 +124,25 @@ class PrayerWidgetProvider : AppWidgetProvider() {
     }
 
     data class PrayerCalculation(
-        val badgeLabel: String,         // "Sekarang"
+        val badgeLabel: String,         // "Sekarang" atau "Berikutnya"
         val activeName: String,         // Nama salat yang sedang berlangsung (misal "Subuh")
+        val currentPrayerKey: String,   // "subuh", "dzuhur", "ashar", "maghrib", "isya", atau ""
         val nextPrayerName: String,     // Nama salat berikutnya (misal "Dzuhur")
+        val nextPrayerKey: String,      // "dzuhur", dll
         val nextPrayerTime: String,     // Jam salat berikutnya (misal "11:55")
         val displayTime: String,        // Jam salat aktif
-        val highlightName: String,      // Nama salat yang di-highlight ("subuh", "dzuhur", dll)
         val passedPrayers: Set<String>, // Kumpulan salat yang sudah lewat hari ini
         val minutesToNextTrigger: Int   // Sisa menit menuju waktu salat berikutnya
     )
 
     /**
      * Menghitung status salat secara real-time berdasarkan jam perangkat saat ini:
-     * - 00:00 - < Subuh     -> Sekarang Isya, Berikutnya Subuh
+     * - 00:00 - < Subuh     -> Belum masuk Subuh hari ini (Berikutnya Subuh)
      * - Subuh - < Dzuhur    -> Sekarang Subuh, Berikutnya Dzuhur
      * - Dzuhur - < Ashar    -> Sekarang Dzuhur, Berikutnya Ashar
      * - Ashar - < Maghrib   -> Sekarang Ashar, Berikutnya Maghrib
      * - Maghrib - < Isya    -> Sekarang Maghrib, Berikutnya Isya
-     * - Isya - 23:59        -> Sekarang Isya, Berikutnya Subuh
+     * - Isya - 23:59        -> Sekarang Isya, Berikutnya Subuh (besok)
      */
     private fun determinePrayerStatus(
         subuh: String,
@@ -160,81 +161,87 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
         return when {
-            // Sebelum Subuh (misal 03:00)
+            // Sebelum Subuh (misal 00:00 - 04:29): Subuh belum tiba
             nowMin < subuhMin -> {
                 PrayerCalculation(
-                    badgeLabel = "Sekarang",
-                    activeName = "Isya",
+                    badgeLabel = "Berikutnya",
+                    activeName = "Subuh",
+                    currentPrayerKey = "",
                     nextPrayerName = "Subuh",
+                    nextPrayerKey = "subuh",
                     nextPrayerTime = subuh,
                     displayTime = subuh,
-                    highlightName = "subuh",
                     passedPrayers = emptySet(),
                     minutesToNextTrigger = (subuhMin - nowMin).coerceAtLeast(1)
                 )
             }
-            // Rentang Subuh (misal 04:35)
+            // Rentang Subuh (Subuh s/d sebelum Dzuhur): Sekarang Subuh, Berikutnya Dzuhur
             nowMin < dzuhurMin -> {
                 PrayerCalculation(
                     badgeLabel = "Sekarang",
                     activeName = "Subuh",
+                    currentPrayerKey = "subuh",
                     nextPrayerName = "Dzuhur",
+                    nextPrayerKey = "dzuhur",
                     nextPrayerTime = dzuhur,
                     displayTime = subuh,
-                    highlightName = "dzuhur",
-                    passedPrayers = setOf("subuh"),
+                    passedPrayers = emptySet(),
                     minutesToNextTrigger = (dzuhurMin - nowMin).coerceAtLeast(1)
                 )
             }
-            // Rentang Dzuhur (misal 12:15)
+            // Rentang Dzuhur (Dzuhur s/d sebelum Ashar): Sekarang Dzuhur, Berikutnya Ashar
             nowMin < asharMin -> {
                 PrayerCalculation(
                     badgeLabel = "Sekarang",
                     activeName = "Dzuhur",
+                    currentPrayerKey = "dzuhur",
                     nextPrayerName = "Ashar",
+                    nextPrayerKey = "ashar",
                     nextPrayerTime = ashar,
                     displayTime = dzuhur,
-                    highlightName = "ashar",
-                    passedPrayers = setOf("subuh", "dzuhur"),
+                    passedPrayers = setOf("subuh"),
                     minutesToNextTrigger = (asharMin - nowMin).coerceAtLeast(1)
                 )
             }
-            // Rentang Ashar (misal 15:45)
+            // Rentang Ashar (Ashar s/d sebelum Maghrib): Sekarang Ashar, Berikutnya Maghrib
             nowMin < maghribMin -> {
                 PrayerCalculation(
                     badgeLabel = "Sekarang",
                     activeName = "Ashar",
+                    currentPrayerKey = "ashar",
                     nextPrayerName = "Maghrib",
+                    nextPrayerKey = "maghrib",
                     nextPrayerTime = maghrib,
                     displayTime = ashar,
-                    highlightName = "maghrib",
-                    passedPrayers = setOf("subuh", "dzuhur", "ashar"),
+                    passedPrayers = setOf("subuh", "dzuhur"),
                     minutesToNextTrigger = (maghribMin - nowMin).coerceAtLeast(1)
                 )
             }
-            // Rentang Maghrib (misal 18:05)
+            // Rentang Maghrib (Maghrib s/d sebelum Isya): Sekarang Maghrib, Berikutnya Isya
             nowMin < isyaMin -> {
                 PrayerCalculation(
                     badgeLabel = "Sekarang",
                     activeName = "Maghrib",
+                    currentPrayerKey = "maghrib",
                     nextPrayerName = "Isya",
+                    nextPrayerKey = "isya",
                     nextPrayerTime = isya,
                     displayTime = maghrib,
-                    highlightName = "isya",
-                    passedPrayers = setOf("subuh", "dzuhur", "ashar", "maghrib"),
+                    passedPrayers = setOf("subuh", "dzuhur", "ashar"),
                     minutesToNextTrigger = (isyaMin - nowMin).coerceAtLeast(1)
                 )
             }
-            // Rentang Isya (misal 19:30 s/d 23:59)
+            // Rentang Isya (Isya s/d 23:59): Sekarang Isya, Berikutnya Subuh (besok)
             else -> {
                 PrayerCalculation(
                     badgeLabel = "Sekarang",
                     activeName = "Isya",
+                    currentPrayerKey = "isya",
                     nextPrayerName = "Subuh",
+                    nextPrayerKey = "subuh",
                     nextPrayerTime = subuh,
                     displayTime = isya,
-                    highlightName = "subuh",
-                    passedPrayers = setOf("subuh", "dzuhur", "ashar", "maghrib", "isya"),
+                    passedPrayers = setOf("subuh", "dzuhur", "ashar", "maghrib"),
                     minutesToNextTrigger = ((1440 - nowMin) + subuhMin).coerceAtLeast(1)
                 )
             }
@@ -436,10 +443,12 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
     /**
      * Mengatur visual indikator pada baris jadwal sholat:
-     * 1. Jika sudah lewat: tampilkan centang hijau (@drawable/ic_widget_check).
-     * 2. Jika sholat berikutnya: tampilkan badge emas (@drawable/badge_berikutnya_bg)
-     *    dan berikan highlight background (@drawable/row_next_highlight_bg).
-     * 3. Jika belum tiba: sembunyikan keduanya dan gunakan background transparan.
+     * 1. Jika sholat sedang berlangsung ("Sekarang"): tampilkan badge hijau (@drawable/badge_sekarang_bg)
+     *    dan berikan highlight background hijau lembut (@drawable/row_current_highlight_bg).
+     * 2. Jika sholat berikutnya ("Berikutnya"): tampilkan badge emas (@drawable/badge_berikutnya_bg)
+     *    dan berikan highlight background emas lembut (@drawable/row_next_highlight_bg).
+     * 3. Jika sudah lewat: tampilkan centang hijau (@drawable/ic_widget_check).
+     * 4. Jika belum tiba: sembunyikan badge & centang, background transparan.
      */
     private fun applyPrayerRowStatus(
         views: RemoteViews,
@@ -449,21 +458,37 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         prayerKey: String,
         calculation: PrayerCalculation
     ) {
+        val isCurrent = calculation.currentPrayerKey.equals(prayerKey, ignoreCase = true)
+        val isNext = calculation.nextPrayerKey.equals(prayerKey, ignoreCase = true) && !isCurrent
         val isPassed = calculation.passedPrayers.contains(prayerKey)
-        val isNext = calculation.highlightName.equals(prayerKey, ignoreCase = true)
 
-        if (isPassed) {
-            views.setViewVisibility(checkId, View.VISIBLE)
-            views.setViewVisibility(badgeId, View.GONE)
-            views.setInt(rowId, "setBackgroundColor", Color.TRANSPARENT)
-        } else if (isNext) {
-            views.setViewVisibility(checkId, View.GONE)
-            views.setViewVisibility(badgeId, View.VISIBLE)
-            views.setInt(rowId, "setBackgroundResource", R.drawable.row_next_highlight_bg)
-        } else {
-            views.setViewVisibility(checkId, View.GONE)
-            views.setViewVisibility(badgeId, View.GONE)
-            views.setInt(rowId, "setBackgroundColor", Color.TRANSPARENT)
+        when {
+            isCurrent -> {
+                views.setViewVisibility(checkId, View.GONE)
+                views.setViewVisibility(badgeId, View.VISIBLE)
+                views.setTextViewText(badgeId, "Sekarang")
+                views.setInt(badgeId, "setBackgroundResource", R.drawable.badge_sekarang_bg)
+                views.setTextColor(badgeId, Color.WHITE)
+                views.setInt(rowId, "setBackgroundResource", R.drawable.row_current_highlight_bg)
+            }
+            isNext -> {
+                views.setViewVisibility(checkId, View.GONE)
+                views.setViewVisibility(badgeId, View.VISIBLE)
+                views.setTextViewText(badgeId, "Berikutnya")
+                views.setInt(badgeId, "setBackgroundResource", R.drawable.badge_berikutnya_bg)
+                views.setTextColor(badgeId, Color.WHITE)
+                views.setInt(rowId, "setBackgroundResource", R.drawable.row_next_highlight_bg)
+            }
+            isPassed -> {
+                views.setViewVisibility(checkId, View.VISIBLE)
+                views.setViewVisibility(badgeId, View.GONE)
+                views.setInt(rowId, "setBackgroundColor", Color.TRANSPARENT)
+            }
+            else -> {
+                views.setViewVisibility(checkId, View.GONE)
+                views.setViewVisibility(badgeId, View.GONE)
+                views.setInt(rowId, "setBackgroundColor", Color.TRANSPARENT)
+            }
         }
     }
 

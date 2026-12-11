@@ -29,6 +29,8 @@ import '../quran/surah_detail_screen.dart';
 import '../quran/hafalan_practice_screen.dart';
 import '../../models/surah_item.dart';
 import '../tasbih/tasbih_screen.dart';
+import '../../models/quran_daily_recommendation.dart';
+import '../../core/utils/hijri_helper.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HOME SCREEN  (sesuai desain Figma)
@@ -180,6 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildSectionTitle('Lanjutkan Sesi'),
                 const SizedBox(height: 12),
                 _buildContinueCard(provider),
+                const SizedBox(height: 14),
+
+                // Rekomendasi Bacaan Al-Qur'an Hari Ini
+                _buildDailyQuranRecommendationCard(context),
                 const SizedBox(height: 14),
 
                 // Hadis Harian
@@ -1336,6 +1342,281 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ────────────── REKOMENDASI BACAAN AL-QUR'AN HARI INI ──────────────
+  Widget _buildDailyQuranRecommendationCard(BuildContext context) {
+    final now = DateTime.now();
+    final rec = QuranDailyRecommendation.getForDate(now);
+    final dayName = HijriHelper.getDayNameIndonesian(now);
+    final monthName = HijriHelper.getMonthNameIndonesian(now.month);
+    final fullDateStr = '$dayName, ${now.day} $monthName ${now.year}';
+    final isFriday = now.weekday == DateTime.friday;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isFriday ? const Color(0xFFFDE68A) : const Color(0xFFE8EEE0),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header: Ikon vector.png dalam rounded badge, Judul, Tanggal, & Badge Hari
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: isFriday ? const Color(0xFFFEF3C7) : const Color(0xFFEFF7E0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.all(7),
+                child: Image.asset(
+                  'assets/icon/vector.png',
+                  width: 22,
+                  height: 22,
+                  color: isFriday ? const Color(0xFF92400E) : const Color(0xFF518427),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.auto_stories_rounded,
+                    size: 18,
+                    color: isFriday ? const Color(0xFF92400E) : const Color(0xFF518427),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Rekomendasi Bacaan Hari Ini',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF1E3710),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      fullDateStr,
+                      style: GoogleFonts.inter(
+                        fontSize: 10.5,
+                        color: const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: isFriday ? const Color(0xFFFEF3C7) : const Color(0xFFEFF7E0),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isFriday ? const Color(0xFFFCD34D) : const Color(0xFFD4E5CC),
+                  ),
+                ),
+                child: Text(
+                  isFriday ? 'Jumat Berkah' : rec.dayName,
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: isFriday ? const Color(0xFF92400E) : const Color(0xFF3B6114),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 10),
+
+          // Detail Surah: Nomor Surah Lingkar, Nama Surah, Terjemahan, Ayat
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9FAF6),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE8EFE3)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/icon/lingkar nomor.png',
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF7E0),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF518427)),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${rec.surahNumber}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Surah ${rec.surahName}',
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '${rec.surahTranslation} • ${rec.totalVerses} Ayat',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF518427),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Deskripsi Singkat Keutamaan
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAF6),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE8EFE3)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.format_quote_rounded,
+                  size: 14,
+                  color: Color(0xFF518427),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    rec.keutamaan,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontStyle: FontStyle.italic,
+                      color: const Color(0xFF334155),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Tombol "Baca Sekarang"
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: ElevatedButton(
+              onPressed: () {
+                final quranProv = context.read<QuranProvider>();
+                final surahItem = quranProv.surahList.firstWhere(
+                  (s) => s.number == rec.surahNumber,
+                  orElse: () => SurahItem(
+                    number: rec.surahNumber,
+                    nameLatin: rec.surahName,
+                    nameArabic: '',
+                    nameId: rec.surahName,
+                    translation: rec.surahTranslation,
+                    numberOfAyahs: rec.totalVerses,
+                    revelation: rec.surahNumber == 55 || rec.surahNumber == 2 ? 'Madaniyah' : 'Makkiyah',
+                  ),
+                );
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SurahDetailScreen(
+                      surah: surahItem,
+                      initialAyah: 1,
+                    ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF518427),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Icon(Icons.menu_book_rounded, color: Colors.white, size: 16),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Baca Sekarang',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ────────────── HADITH CARD (live dari API MyQuran) ──────────────
   Widget _buildHadithCard(BuildContext context, HadithProvider hadithProvider) {
     final hadith = hadithProvider.currentHadith;
@@ -1374,13 +1655,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        '📖 Hadis Harian',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF518427),
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF7E0),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.auto_stories_rounded,
+                              size: 15,
+                              color: Color(0xFF518427),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            'Hadis Harian',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF1E3710),
+                            ),
+                          ),
+                        ],
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

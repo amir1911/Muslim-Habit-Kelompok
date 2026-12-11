@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/hijri_helper.dart';
 import '../../models/surah_item.dart';
+import '../../models/quran_daily_recommendation.dart';
 import '../../models/khatam/khatam_plan_model.dart';
 import '../../providers/habit_provider.dart';
 import '../../providers/quran_provider.dart';
@@ -159,11 +161,11 @@ class _QuranScreenState extends State<QuranScreen> {
           // Title
           Expanded(
             child: Text(
-              'Al-Quran',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1E3710),
+              'Al-Qur\'an',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF518427),
               ),
             ),
           ),

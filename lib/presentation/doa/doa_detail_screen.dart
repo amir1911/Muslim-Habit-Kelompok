@@ -418,3 +418,4 @@ class _DoaDetailScreenState extends State<DoaDetailScreen> {
     );
   }
 }
+

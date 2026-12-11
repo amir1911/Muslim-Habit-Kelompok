@@ -5,11 +5,8 @@ import '../../core/constants/app_colors.dart';
 import '../home/home_screen.dart';
 import '../habits/habits_screen.dart';
 import '../quran/quran_screen.dart';
-import '../tasbih/tasbih_screen.dart';
-import '../badges/badges_screen.dart';
 import '../community/community_screen.dart';
 import '../profile/profile_screen.dart';
-import '../../features/ai_companion/screens/companion_hub_screen.dart';
 import '../../features/mascot/screens/mascot_hub_screen.dart';
 
 class MainNavigationShell extends StatefulWidget {
@@ -26,12 +23,22 @@ class MainNavigationShell extends StatefulWidget {
     return false;
   }
 
+  /// Static helper to pop to previous tab in history, returns true if handled
+  static bool popTabOrPrevious(BuildContext context) {
+    final state = context.findAncestorStateOfType<_MainNavigationShellState>();
+    if (state != null) {
+      return state.popTab();
+    }
+    return false;
+  }
+
   @override
   State<MainNavigationShell> createState() => _MainNavigationShellState();
 }
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   late int _currentIndex;
+  final List<int> _tabHistory = [];
 
   @override
   void initState() {
@@ -41,8 +48,20 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   void switchTab(int index) {
     if (mounted && _currentIndex != index) {
-      setState(() => _currentIndex = index);
+      setState(() {
+        _tabHistory.add(_currentIndex);
+        _currentIndex = index;
+      });
     }
+  }
+
+  bool popTab() {
+    if (_tabHistory.isNotEmpty) {
+      final prev = _tabHistory.removeLast();
+      setState(() => _currentIndex = prev);
+      return true;
+    }
+    return false;
   }
 
   final List<Widget> _screens = const [
@@ -64,11 +83,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_currentIndex != 0) {
-          // Jika berada di tab Habbit, Qur'an, Community, atau Profile:
-          // tekan Back akan mengembalikan ke tab Home (index 0)
-          switchTab(0);
+          if (!popTab()) {
+            switchTab(0);
+          }
         } else {
-          // Jika sudah di tab Home, keluar secara aman tanpa black screen
           SystemNavigator.pop();
         }
       },

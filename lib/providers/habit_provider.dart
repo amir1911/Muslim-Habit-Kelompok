@@ -480,13 +480,33 @@ class HabitProvider extends ChangeNotifier {
     return false;
   }
 
+  static const String _keyMutedHabitIds = 'muslim_habit_muted_habit_ids';
+
   // Toggle Lonceng Notifikasi (Mute/Unmute)
-  void toggleMute(String id) {
+  Future<void> toggleMute(String id) async {
     final index = _habits.indexWhere((h) => h.id == id);
     if (index != -1) {
       final current = _habits[index];
-      _habits[index] = current.copyWith(isMuted: !current.isMuted);
+      final newMuted = !current.isMuted;
+      _habits[index] = current.copyWith(isMuted: newMuted);
       notifyListeners();
+
+      // Simpan preferensi lonceng notifikasi secara persisten
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final mutedIds = _habits.where((h) => h.isMuted).map((h) => h.id).toList();
+        await prefs.setStringList(_keyMutedHabitIds, mutedIds);
+
+        // Batalkan jadwal notifikasi jika dinonaktifkan, atau sinkronkan jika diaktifkan
+        final notifId = (id.hashCode.abs() % 40000) + 10000;
+        if (newMuted) {
+          await SmartNotificationService().cancelNotification(notifId);
+        } else {
+          _triggerSmartNotificationSync();
+        }
+      } catch (e) {
+        debugPrint('[HabitProvider] Error saving muted status: $e');
+      }
     }
   }
 
@@ -702,6 +722,20 @@ class HabitProvider extends ChangeNotifier {
 
     // Muat kebiasaan kustom yang pernah ditambahkan
     await _loadCustomHabits();
+
+    // Muat preferensi mute lonceng notifikasi tersimpan
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mutedList = prefs.getStringList(_keyMutedHabitIds) ?? [];
+      if (mutedList.isNotEmpty) {
+        final mutedSet = mutedList.toSet();
+        for (int i = 0; i < _habits.length; i++) {
+          if (mutedSet.contains(_habits[i].id)) {
+            _habits[i] = _habits[i].copyWith(isMuted: true);
+          }
+        }
+      }
+    } catch (_) {}
 
     final completedToday = _storageService.getDailyCompletedHabitIds(todayStr);
     if (completedToday.isNotEmpty) {

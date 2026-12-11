@@ -5,6 +5,7 @@ import '../../models/surah_item.dart';
 import '../../providers/quran_provider.dart';
 import '../../services/hapalan_progress_service.dart';
 import 'hafalan_practice_screen.dart';
+import 'widgets/islamic_star_badge.dart';
 import '../../core/widgets/custom_back_button.dart';
 
 class HafalanSurahListScreen extends StatefulWidget {
@@ -318,25 +319,9 @@ class _HafalanSurahListScreenState extends State<HafalanSurahListScreen> {
               child: Row(
                 children: [
                   // Nomor Surah Badge
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isExpanded
-                          ? const Color(0xFF518427)
-                          : const Color(0xFF518427).withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${surah.number}',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: isExpanded ? Colors.white : const Color(0xFF518427),
-                        ),
-                      ),
-                    ),
+                  IslamicStarBadge(
+                    number: surah.number,
+                    size: 38,
                   ),
                   const SizedBox(width: 12),
 

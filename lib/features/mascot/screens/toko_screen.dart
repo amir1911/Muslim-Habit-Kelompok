@@ -6,6 +6,7 @@ import '../../../providers/habit_provider.dart';
 import '../models/shop_item_model.dart';
 import '../providers/mascot_provider.dart';
 import '../widgets/dashed_circle_button.dart';
+import '../../../core/widgets/custom_back_button.dart';
 
 /// Halaman Toko Maskot (TokoScreen)
 /// Revisi total layout responsif & proporsional sesuai desain referensi
@@ -163,35 +164,38 @@ class _TokoScreenState extends State<TokoScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Row(
         children: [
-          // Tombol Kembali
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              Navigator.pop(context);
-            },
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                color: Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.chevron_left_rounded,
-                color: Color(0xFF2E5714),
-                size: 30,
-              ),
+          // Tombol Kembali Berkontras Jelas
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: CustomBackButton(
+              isLightBackground: true,
+              size: 38,
+              iconSize: 18,
             ),
           ),
           const SizedBox(width: 4),
 
-          // Judul "Toko"
-          Text(
-            'Toko',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF2E5714),
+          // Judul "Toko" dengan Kontras Maksimal di atas background booth
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Text(
+              'Toko',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF2E5714),
+              ),
             ),
           ),
 

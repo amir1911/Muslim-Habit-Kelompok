@@ -35,10 +35,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleSpacing: 0,
-        leadingWidth: 52,
+        titleSpacing: 10,
+        leadingWidth: 58,
         leading: const Padding(
-          padding: EdgeInsets.only(left: 12),
+          padding: EdgeInsets.only(left: 10),
           child: CustomBackButton(isLightBackground: true),
         ),
         title: Text(
@@ -46,7 +46,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           style: GoogleFonts.plusJakartaSans(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF2E5714),
+            color: const Color(0xFF518427),
           ),
         ),
         actions: [

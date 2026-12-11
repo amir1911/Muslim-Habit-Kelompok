@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/widgets/custom_back_button.dart';
 import '../../../models/ai_assistant_model.dart';
@@ -20,10 +22,56 @@ class _CompanionSettingsScreenState extends State<CompanionSettingsScreen> {
   HabitFocusLockStatus? _lockStatus;
   bool _isLoadingStatus = true;
 
+  String _selectedLanguage = 'Bahasa Indonesia';
+  String _selectedTone = 'Ramah & Ceria';
+  String _selectedVoice = 'Suara Lembut Lulu';
+
+  static const String _keyLanguage = 'companion_pref_language';
+  static const String _keyTone = 'companion_pref_tone';
+  static const String _keyVoice = 'companion_pref_voice';
+
   @override
   void initState() {
     super.initState();
     _loadFocusLockStatus();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _selectedLanguage = prefs.getString(_keyLanguage) ?? 'Bahasa Indonesia';
+          _selectedTone = prefs.getString(_keyTone) ?? 'Ramah & Ceria';
+          _selectedVoice = prefs.getString(_keyVoice) ?? 'Suara Lembut Lulu';
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveLanguage(String lang) async {
+    setState(() => _selectedLanguage = lang);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyLanguage, lang);
+    } catch (_) {}
+  }
+
+  Future<void> _saveTone(String tone) async {
+    setState(() => _selectedTone = tone);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyTone, tone);
+    } catch (_) {}
+  }
+
+  Future<void> _saveVoice(String voice) async {
+    setState(() => _selectedVoice = voice);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyVoice, voice);
+    } catch (_) {}
   }
 
   Future<void> _loadFocusLockStatus() async {
@@ -107,7 +155,7 @@ class _CompanionSettingsScreenState extends State<CompanionSettingsScreen> {
                 icon: Icons.auto_fix_high_rounded,
                 title: 'Tentang ${companion.name}',
                 subtitle: companion.levelTitle,
-                onTap: () => _showAboutDialog(context, companion),
+                onTap: () => _showAboutDialog(context, companion, habitProvider),
               ),
               _buildDivider(),
               _buildSettingsTile(
@@ -127,22 +175,22 @@ class _CompanionSettingsScreenState extends State<CompanionSettingsScreen> {
               _buildSettingsTile(
                 icon: Icons.language_rounded,
                 title: 'Ubah Bahasa Saya',
-                subtitle: 'Bahasa Indonesia (Aktif)',
-                onTap: () => _showComingSoon(context, 'Pilihan bahasa daerah & internasional'),
+                subtitle: '$_selectedLanguage (Aktif)',
+                onTap: () => _showLanguagePicker(context),
               ),
               _buildDivider(),
               _buildSettingsTile(
                 icon: Icons.record_voice_over_rounded,
                 title: 'Ubah Nada Bicara',
-                subtitle: 'Ramah, Sopan & Santun',
-                onTap: () => _showComingSoon(context, 'Pilihan nada bicara santai & formal'),
+                subtitle: _selectedTone,
+                onTap: () => _showTonePicker(context),
               ),
               _buildDivider(),
               _buildSettingsTile(
                 icon: Icons.volume_up_rounded,
                 title: 'Ubah Suara',
-                subtitle: 'Suara Audio Karakter',
-                onTap: () => _showComingSoon(context, 'Variasi suara narator audio'),
+                subtitle: _selectedVoice,
+                onTap: () => _showVoicePicker(context),
               ),
             ],
           ),
@@ -542,59 +590,661 @@ class _CompanionSettingsScreenState extends State<CompanionSettingsScreen> {
     );
   }
 
-  void _showAboutDialog(BuildContext context, AIAssistantModel companion) {
+  void _showAboutDialog(
+    BuildContext context,
+    AIAssistantModel companion,
+    HabitProvider habitProvider,
+  ) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
         title: Row(
           children: [
-            Image.asset(companion.imagePath, width: 38, height: 38),
-            const SizedBox(width: 10),
-            Text(companion.name,
-                style: GoogleFonts.plusJakartaSans(color: const Color(0xFF2E5714), fontWeight: FontWeight.w800)),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF7E6),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF518427), width: 1.5),
+              ),
+              child: ClipOval(
+                child: Image.asset(
+                  companion.imagePath,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.pets_rounded,
+                    color: Color(0xFF518427),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    companion.name,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF2E5714),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
+                  ),
+                  Text(
+                    companion.levelTitle,
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF518427),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-        content: Text(
-          companion.description,
-          style: GoogleFonts.inter(fontSize: 13, height: 1.5, color: const Color(0xFF374151)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Deskripsi Karakter
+            Text(
+              companion.description,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                height: 1.5,
+                color: const Color(0xFF374151),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Informasi Statistik Sahabat & Ibadah
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F9F5),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2EAD8)),
+              ),
+              child: Column(
+                children: [
+                  _buildStatRow(
+                    Icons.person_outline_rounded,
+                    'Teman Belajar',
+                    habitProvider.userName,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildStatRow(
+                    Icons.military_tech_outlined,
+                    'Level Pengguna',
+                    'Level ${habitProvider.userLevel}',
+                  ),
+                  const SizedBox(height: 6),
+                  _buildStatRow(
+                    Icons.local_fire_department_rounded,
+                    'Streak Ibadah',
+                    '${habitProvider.streakCount} Hari 🔥',
+                  ),
+                  const SizedBox(height: 6),
+                  _buildStatRow(
+                    Icons.star_rounded,
+                    'Poin Bintang',
+                    '${habitProvider.userPoints} Bintang ⭐',
+                  ),
+                  const SizedBox(height: 6),
+                  _buildStatRow(
+                    Icons.task_alt_rounded,
+                    'Habit Hari Ini',
+                    '${habitProvider.todayCompletedHabitsCount} Selesai',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Tutup',
-                style: GoogleFonts.inter(color: const Color(0xFF518427), fontWeight: FontWeight.bold)),
+            child: Text(
+              'Tutup',
+              style: GoogleFonts.inter(
+                color: const Color(0xFF518427),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Fitur $feature sedang dikembangkan.'),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
+  Widget _buildStatRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: const Color(0xFF518427)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF6B7280),
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF1F2937),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLanguagePicker(BuildContext context) {
+    final languages = [
+      {'name': 'Bahasa Indonesia', 'desc': 'Respon santun & bersahabat berbahasa Indonesia', 'code': 'id'},
+      {'name': 'English', 'desc': 'Bilingual assistance in natural English', 'code': 'en'},
+      {'name': 'العربية (Arab)', 'desc': 'المساعد الذكي باللغة العربية الفصحى', 'code': 'ar'},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Pilih Bahasa ChatBot',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF2E5714),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Sesuaikan bahasa respon yang digunakan oleh asisten cerdas.',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 14),
+              ...languages.map((l) {
+                final isSelected = _selectedLanguage == l['name'];
+                return InkWell(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _saveLanguage(l['name']!);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Bahasa respon diubah ke ${l['name']}'),
+                        duration: const Duration(seconds: 1),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: const Color(0xFF518427),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFEFF7E6) : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? const Color(0xFF518427) : const Color(0xFFE5E7EB),
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l['name']!,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: isSelected ? const Color(0xFF2E5714) : const Color(0xFF1F2937),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l['desc']!,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isSelected)
+                          const Icon(Icons.check_circle_rounded, color: Color(0xFF518427), size: 22)
+                        else
+                          const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFFD1D5DB), size: 22),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+  void _showTonePicker(BuildContext context) {
+    final tones = [
+      {'name': 'Ramah & Ceria', 'desc': 'Akrab, hangat, ceria, dan penuh senyuman'},
+      {'name': 'Sopan & Santun', 'desc': 'Santun, lembut, formal, dan sangat menghormati'},
+      {'name': 'Bijak & Menenangkan', 'desc': 'Reflektif, menyertakan hikmah dan tadabbur'},
+      {'name': 'Motivatif & Bersemangat', 'desc': 'Penuh energi, membakar semangat dan pantang menyerah'},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Pilih Nada Bicara ChatBot',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF2E5714),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tentukan gaya pembawaan komunikasi chatbot saat mendampingimu.',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 14),
+              ...tones.map((t) {
+                final isSelected = _selectedTone == t['name'];
+                return InkWell(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _saveTone(t['name']!);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Nada bicara diubah ke ${t['name']}'),
+                        duration: const Duration(seconds: 1),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: const Color(0xFF518427),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFEFF7E6) : const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? const Color(0xFF518427) : const Color(0xFFE5E7EB),
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t['name']!,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: isSelected ? const Color(0xFF2E5714) : const Color(0xFF1F2937),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                t['desc']!,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isSelected)
+                          const Icon(Icons.check_circle_rounded, color: Color(0xFF518427), size: 22)
+                        else
+                          const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFFD1D5DB), size: 22),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+  void _showVoicePicker(BuildContext context) {
+    final voices = [
+      {'name': 'Suara Lembut Lulu', 'desc': 'Karakter vokal ramah, lembut, dan menyejukkan hati'},
+      {'name': 'Suara Ceria Lulu', 'desc': 'Karakter vokal riang, bersahabat, dan bersemangat'},
+      {'name': 'Suara Hangat Nunu', 'desc': 'Karakter vokal remaja santai, tulus, dan suportif'},
+      {'name': 'Suara Bijak Ustadz', 'desc': 'Karakter vokal teduh, berwibawa, dan tenang'},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Pilih Suara Karakter',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF2E5714),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Dengarkan contoh suara dan pilih narator audio kesukaanmu.',
+                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 14),
+              ...voices.map((v) {
+                final isSelected = _selectedVoice == v['name'];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFEFF7E6) : const Color(0xFFF9FAFB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? const Color(0xFF518427) : const Color(0xFFE5E7EB),
+                      width: isSelected ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      // Tombol Preview Suara
+                      IconButton(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Memutar preview suara: "${v['name']}" 🔊'),
+                              duration: const Duration(milliseconds: 1200),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: const Color(0xFF2E5714),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.play_circle_filled_rounded, color: Color(0xFF518427), size: 30),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 10),
+
+                      // Deskripsi Suara
+                      Expanded(
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            _saveVoice(v['name']!);
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Suara karakter diubah ke ${v['name']}'),
+                                duration: const Duration(seconds: 1),
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: const Color(0xFF518427),
+                              ),
+                            );
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                v['name']!,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: isSelected ? const Color(0xFF2E5714) : const Color(0xFF1F2937),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                v['desc']!,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: const Color(0xFF6B7280),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Status Pilihan Radio
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          _saveVoice(v['name']!);
+                          Navigator.pop(ctx);
+                        },
+                        child: Icon(
+                          isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          color: isSelected ? const Color(0xFF518427) : const Color(0xFFD1D5DB),
+                          size: 22,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+  void _showHelpDialog(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5E7EB),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(Icons.help_center_rounded, color: Color(0xFF518427), size: 26),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Panduan & Bantuan ChatBot',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF2E5714),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Fitur Utama ChatBot Muslim Habit:',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF1F2937)),
+              ),
+              const SizedBox(height: 6),
+              _buildHelpBullet('Tanya Jawab Seputar Sholat & Fiqih Praktis.'),
+              _buildHelpBullet('Bimbingan Dzikir Pagi, Petang, dan Doa Harian.'),
+              _buildHelpBullet('Konsultasi Mempertahankan Kebiasaan Sunnah (Habit Tracker).'),
+              _buildHelpBullet('Dukungan AI responsif didukung Gemini AI dan basis pengetahuan Islam terpercaya.'),
+              const SizedBox(height: 12),
+              Text(
+                'Kendala Umum:',
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF1F2937)),
+              ),
+              const SizedBox(height: 6),
+              _buildHelpBullet('Jika respon terasa lambat, pastikan koneksi internet ponsel stabil.'),
+              _buildHelpBullet('Riwayat percakapan dapat dibersihkan kapan saja tanpa mempengaruhi progress habit.'),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF7E6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.email_outlined, color: Color(0xFF518427), size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Pusat Bantuan Resmi:\nsupport@muslimhabit.id',
+                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF2E5714), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF518427),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text('Tutup Panduan', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  void _showHelpDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Bantuan & Dukungan', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
-        content: Text(
-          'Jika Anda mengalami masalah seputar aplikasi Muslim Habit atau fitur ChatBot, silakan hubungi tim kami melalui support@muslimhabit.id.',
-          style: GoogleFonts.inter(fontSize: 13, height: 1.5, color: const Color(0xFF374151)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Tutup',
-                style: GoogleFonts.inter(color: const Color(0xFF518427), fontWeight: FontWeight.bold)),
+  Widget _buildHelpBullet(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('• ', style: TextStyle(color: Color(0xFF518427), fontSize: 14, fontWeight: FontWeight.bold)),
+          Expanded(
+            child: Text(
+              text,
+              style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF4B5563), height: 1.4),
+            ),
           ),
         ],
       ),

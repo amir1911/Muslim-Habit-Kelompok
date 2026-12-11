@@ -12,6 +12,8 @@ import 'storage_service.dart';
 import '../models/prayer_schedule.dart';
 import '../models/fasting_plan.dart';
 import '../models/habit_item.dart';
+import '../models/app_notification_model.dart';
+import '../providers/notification_provider.dart';
 
 /// Payload tipe navigasi saat notifikasi diklik pengguna
 class SmartNotificationPayload {
@@ -536,7 +538,7 @@ class SmartNotificationService extends ChangeNotifier {
     final now = DateTime.now();
 
     final prayers = [
-      {'key': 'shubuh', 'name': 'Subuh', 'time': schedule.subuh, 'id': idAdzanSubuh, 'channel': channelAdzanShubuh},
+      {'key': 'subuh', 'name': 'Subuh', 'time': schedule.subuh, 'id': idAdzanSubuh, 'channel': channelAdzanShubuh},
       {'key': 'dzuhur', 'name': 'Dzuhur', 'time': schedule.dzuhur, 'id': idAdzanDzuhur, 'channel': channelAdzanRegular},
       {'key': 'ashar', 'name': 'Ashar', 'time': schedule.ashar, 'id': idAdzanAshar, 'channel': channelAdzanRegular},
       {'key': 'maghrib', 'name': 'Maghrib', 'time': schedule.maghrib, 'id': idAdzanMaghrib, 'channel': channelAdzanRegular},
@@ -911,11 +913,54 @@ class SmartNotificationService extends ChangeNotifier {
       'smart_notification_history_v1',
       jsonEncode(_history.map((e) => e.toJson()).toList()),
     );
+
+    // Sinkronkan langsung ke NotificationProvider agar tampil di Halaman Notifikasi
+    try {
+      AppNotificationCategory cat = AppNotificationCategory.info;
+      final lowerTarget = target.toLowerCase();
+      if (lowerTarget.contains('streak')) {
+        cat = AppNotificationCategory.streak;
+      } else if (lowerTarget.contains('habit') || lowerTarget.contains('progress')) {
+        cat = AppNotificationCategory.habit;
+      } else if (lowerTarget.contains('sholat') ||
+          lowerTarget.contains('adzan') ||
+          lowerTarget.contains('subuh') ||
+          lowerTarget.contains('dzuhur') ||
+          lowerTarget.contains('ashar') ||
+          lowerTarget.contains('maghrib') ||
+          lowerTarget.contains('isya') ||
+          lowerTarget.contains('dzikir') ||
+          lowerTarget.contains('doa') ||
+          lowerTarget.contains('sahur') ||
+          lowerTarget.contains('imsak') ||
+          lowerTarget.contains('puasa') ||
+          lowerTarget.contains('quran')) {
+        cat = AppNotificationCategory.ibadah;
+      }
+
+      NotificationProvider.recordNotification(
+        id: id,
+        title: title,
+        message: body,
+        category: cat,
+        timestamp: time,
+        route: target,
+      );
+    } catch (e) {
+      debugPrint('[SmartNotification] Gagal sync ke NotificationProvider: $e');
+    }
+
     notifyListeners();
   }
 
   // Utility Parsing Waktu
   DateTime _parseTimeOnDate(DateTime date, String timeStr) {
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(timeStr);
+    if (match != null) {
+      final hour = int.parse(match.group(1)!);
+      final minute = int.parse(match.group(2)!);
+      return DateTime(date.year, date.month, date.day, hour, minute);
+    }
     final parts = timeStr.split(':');
     final hour = int.tryParse(parts[0].trim()) ?? 0;
     final minute = parts.length > 1 ? int.tryParse(parts[1].trim()) ?? 0 : 0;
