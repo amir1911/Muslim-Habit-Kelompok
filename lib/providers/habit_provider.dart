@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/habit_item.dart';
 import '../models/badge_item.dart';
@@ -11,6 +10,7 @@ import '../services/storage_service.dart';
 import '../services/smart_notification_service.dart';
 import '../services/habit_progress_service.dart';
 import '../core/utils/streak_helper.dart';
+import '../core/utils/firebase_guard.dart';
 
 class HabitProvider extends ChangeNotifier {
   final StorageService _storageService;
@@ -552,7 +552,7 @@ class HabitProvider extends ChangeNotifier {
       }).toList();
       await prefs.setString(_keyCustomHabits, jsonEncode(customList));
 
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')

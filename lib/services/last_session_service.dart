@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/utils/firebase_guard.dart';
 
 /// Tipe Aktivitas Terakhir
 enum SessionType {
@@ -98,7 +98,7 @@ class LastSessionService {
       await prefs.setString(_keyLastSession, jsonEncode(session.toMap()));
 
       // Sinkronkan ke Firestore
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = FirebaseGuard.currentUser?.uid;
       if (uid != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -155,7 +155,7 @@ class LastSessionService {
   /// Sinkronkan sesi terakhir dari Firestore saat login / startup
   static Future<LastSessionData?> syncFromCloud() async {
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = FirebaseGuard.currentUser?.uid;
       if (uid == null) return getLastSession();
 
       final doc = await FirebaseFirestore.instance

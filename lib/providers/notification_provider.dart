@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_notification_model.dart';
+import '../core/utils/firebase_guard.dart';
 
 /// Provider Pengelola Notifikasi Muslim Habit
 /// Terintegrasi dengan SharedPreferences lokal & Cloud Firestore
@@ -260,7 +260,7 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   // ── INTEGRASI FIRESTORE ──
-  String? get _userUid => FirebaseAuth.instance.currentUser?.uid;
+  String? get _userUid => FirebaseGuard.currentUser?.uid;
 
   Future<void> _syncFromFirestore() async {
     final uid = _userUid;

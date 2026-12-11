@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/utils/firebase_guard.dart';
 
 /// Status Kunci Fokus Habit (Aturan Minimal 1 Bulan)
 class HabitFocusLockStatus {
@@ -33,8 +33,7 @@ class HabitFocusService {
   static const int lockPeriodDays = 30; // 1 bulan = 30 hari
 
   static FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  static FirebaseAuth get _auth => FirebaseAuth.instance;
-  static String? get _uid => _auth.currentUser?.uid;
+  static String? get _uid => FirebaseGuard.currentUid;
 
   /// Memeriksa status penguncian fokus habit pengguna secara dinamis
   static Future<HabitFocusLockStatus> getLockStatus() async {
