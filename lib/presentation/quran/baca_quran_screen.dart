@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/surah_item.dart';
 import '../../models/surah_detail.dart';
 import '../../providers/baca_quran_provider.dart';
+import '../../providers/habit_provider.dart';
 import 'widgets/audio_player_panel.dart';
 import 'widgets/reading_settings_sheet.dart';
 import 'widgets/verse_card.dart';
@@ -82,6 +83,7 @@ class _BacaQuranScreenState extends State<BacaQuranScreen> {
   void _onVerseTapped(BacaQuranProvider prov, int tappedAyah) {
     // 1-6. Tandai dibaca, update progress, simpan state
     final nextAyah = prov.markVerseAsRead(tappedAyah);
+    context.read<HabitProvider>().markFeatureHabitCompleted('quran');
 
     // 7-8. Setelah delay 350ms, lakukan smooth scroll ke ayat berikutnya (ayat berikutnya menjadi active)
     if (nextAyah != tappedAyah) {

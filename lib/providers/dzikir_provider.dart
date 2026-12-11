@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/dzikir/dzikir_item_model.dart';
 import '../models/dzikir/dzikir_category_model.dart';
 import '../services/dzikir_service.dart';
@@ -19,6 +18,7 @@ class DzikirProvider extends ChangeNotifier {
   int _sessionCount = 0;
   int _targetCount = 33;
   int _todayTotalCount = 0;
+  String _countDateKey = '';
   int _dailyGoalTarget = 1000;
 
   bool _soundEnabled = true;
@@ -69,7 +69,8 @@ class DzikirProvider extends ChangeNotifier {
     }
 
     _dailyGoalTarget = await _service.getDailyGoalTarget();
-    _todayTotalCount = await _service.getTodayTotalCount(todayKey);
+    _countDateKey = todayKey;
+    _todayTotalCount = await _service.getTodayTotalCount(_countDateKey);
     _soundEnabled = await _service.getSoundEnabled();
     _vibrationEnabled = await _service.getVibrationEnabled();
 
@@ -144,6 +145,10 @@ class DzikirProvider extends ChangeNotifier {
     if (target > 0) {
       _dailyGoalTarget = target;
       await _service.setDailyGoalTarget(target);
+      // Target diturunkan di bawah total hari ini: anggap target sudah tercapai.
+      if (_todayTotalCount > 0 && _todayTotalCount >= target && _habitProvider != null) {
+        _habitProvider!.markFeatureHabitCompleted('dzikir');
+      }
       notifyListeners();
     }
   }
@@ -159,6 +164,12 @@ class DzikirProvider extends ChangeNotifier {
       vibrationEnabled: _vibrationEnabled,
     );
 
+    // Aplikasi dibiarkan terbuka melewati tengah malam: mulai total hari baru.
+    if (_countDateKey != todayKey) {
+      _countDateKey = todayKey;
+      _todayTotalCount = 0;
+    }
+
     _sessionCount++;
     _todayTotalCount++;
     HabitProgressService.markDzikirActivityToday();
@@ -167,9 +178,10 @@ class DzikirProvider extends ChangeNotifier {
     _service.setSessionCount(dzikir.id, _sessionCount);
     _service.addDailyCount(todayKey, 1);
 
-    // Cek apakah target sesi tercapai
+    // Cek apakah target sesi tercapai. Hanya tepat saat hitungan menyentuh
+    // target, agar ketukan lanjutan tidak memicu efek & riwayat berulang.
     bool reachedSessionTarget = false;
-    if (_targetCount > 0 && _sessionCount >= _targetCount) {
+    if (_targetCount > 0 && _sessionCount == _targetCount) {
       reachedSessionTarget = true;
       TasbihFeedbackHelper().playTargetReachedFeedback(
         soundEnabled: _soundEnabled,
@@ -190,7 +202,9 @@ class DzikirProvider extends ChangeNotifier {
 
     // ── INTEGRASI OTOMATIS DENGAN HABIT DZIKIR ──
     // Habit Dzikir ditandai selesai jika pengguna mencapai target daily goal
-    if (_todayTotalCount >= _dailyGoalTarget && _habitProvider != null) {
+    // Hanya sekali saat total harian menyentuh target, bukan di setiap ketukan
+    // sesudahnya (yang akan ikut mencentang habit Dzikir lain).
+    if (_todayTotalCount == _dailyGoalTarget && _habitProvider != null) {
       _habitProvider!.markFeatureHabitCompleted('dzikir');
     }
 

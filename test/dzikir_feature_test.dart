@@ -124,5 +124,30 @@ void main() {
       // Habit dzikir harus otomatis menjadi completed!
       expect(anyDzikirHabitDone(), true);
     });
+    test('Target sesi hanya terpicu sekali, ketukan lanjutan tidak menambah riwayat', () async {
+      final firstCategory = dzikirProvider.categories.first;
+      dzikirProvider.selectCategory(firstCategory, initialIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+      dzikirProvider.setTarget(3);
+
+      final results = [for (int i = 0; i < 6; i++) dzikirProvider.incrementCount()];
+      expect(results.where((r) => r).length, 1);
+      expect(results[2], isTrue);
+
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final history = await dzikirService.getHistory();
+      expect(history.length, 1);
+    });
+
+    test('Melewati target harian hanya mencentang satu habit Dzikir', () async {
+      await dzikirProvider.setDailyGoalTarget(2);
+      for (int i = 0; i < 6; i++) {
+        dzikirProvider.incrementCount();
+      }
+      final doneDzikirHabits = habitProvider.allHabits
+          .where((h) => h.categoryGroup == 'Dzikir' && h.isCompleted)
+          .length;
+      expect(doneDzikirHabits, 1);
+    });
   });
 }

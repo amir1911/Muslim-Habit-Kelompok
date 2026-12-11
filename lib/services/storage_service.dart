@@ -107,7 +107,7 @@ class StorageService {
   static const String _keyHabitRemindersEnabled = 'user_habit_reminders_enabled';
   static const String _keyChatbotTone = 'chatbot_tone_preference';
 
-  String getUserEmail() => _prefs.getString(_keyUserEmail) ?? 'ahmad.husain@email.com';
+  String getUserEmail() => _prefs.getString(_keyUserEmail) ?? '';
   Future<void> setUserEmail(String email) => _prefs.setString(_keyUserEmail, email);
 
   String? getUserPassword() => _prefs.getString(_keyUserPassword);

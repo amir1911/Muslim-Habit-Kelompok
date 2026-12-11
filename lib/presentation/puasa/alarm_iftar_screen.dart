@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../models/fasting_plan.dart';
 import '../../providers/fasting_provider.dart';
+import '../../providers/habit_provider.dart';
 import '../../providers/prayer_time_provider.dart';
 import '../../services/fasting_alarm_service.dart';
 
@@ -39,6 +40,7 @@ class _AlarmIftarScreenState extends State<AlarmIftarScreen> {
   Future<void> _markCompleted() async {
     _stopSound();
     final provider = context.read<FastingProvider>();
+    final habitProvider = context.read<HabitProvider>();
     final today = DateTime.now();
 
     String targetId = widget.planId ?? '';
@@ -59,7 +61,11 @@ class _AlarmIftarScreenState extends State<AlarmIftarScreen> {
       }
     }
 
-    await provider.markCompleted(targetId);
+    final done = await provider.markCompleted(targetId);
+    final plan = provider.getPlanForDate(today);
+    if (done && plan?.id == targetId) {
+      habitProvider.markFeatureHabitCompleted('puasa');
+    }
 
     if (!mounted) return;
 

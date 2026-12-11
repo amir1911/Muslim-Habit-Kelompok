@@ -358,9 +358,39 @@ class HabitProvider extends ChangeNotifier {
     ),
   ];
 
-  List<HabitItem> get allHabits => List.unmodifiable(_habits);
+  /// Tanggal yang status selesai di [_habits] wakili. Bila aplikasi tetap
+  /// terbuka melewati tengah malam, status diambil ulang untuk hari baru.
+  String _statusDateKey = '';
+
+  /// Hanya untuk test: anggap status habit dimuat pada [dateKey].
+  @visibleForTesting
+  void debugSetStatusDateKey(String dateKey) => _statusDateKey = dateKey;
+
+  void _syncCompletionWithToday() {
+    final todayStr = StreakHelper.formatDate(DateTime.now());
+    if (_statusDateKey.isEmpty || _statusDateKey == todayStr) return;
+    _applyCompletionFor(todayStr);
+  }
+
+  void _applyCompletionFor(String dateKey) {
+    final completed = _storageService.getDailyCompletedHabitIds(dateKey).toSet();
+    for (int i = 0; i < _habits.length; i++) {
+      final h = _habits[i];
+      final done = completed.contains(h.id);
+      if (h.isCompleted != done) {
+        _habits[i] = h.copyWith(isCompleted: done, recordedTime: done ? h.recordedTime : null);
+      }
+    }
+    _statusDateKey = dateKey;
+  }
+
+  List<HabitItem> get allHabits {
+    _syncCompletionWithToday();
+    return List.unmodifiable(_habits);
+  }
 
   List<HabitItem> get habits {
+    _syncCompletionWithToday();
     if (_selectedCategory == 'wajib') {
       return _habits.where((h) => h.category == HabitCategory.wajib).toList();
     } else if (_selectedCategory == 'sunnah') {
@@ -416,6 +446,7 @@ class HabitProvider extends ChangeNotifier {
 
   // Toggle Centang Selesai Habit
   void toggleHabit(String id, {bool is2xBooster = false}) async {
+    _syncCompletionWithToday();
     final index = _habits.indexWhere((h) => h.id == id);
     if (index != -1) {
       final current = _habits[index];
@@ -536,7 +567,7 @@ class HabitProvider extends ChangeNotifier {
   static const Set<String> _defaultHabitIds = {
     'subuh', 'dhuha', 'dzikir_pagi', 'doa_pagi', 'dzuhur', 'dzikir_siang',
     'ashar', 'puasa', 'maghrib', 'dzikir_petang', 'tilawah', 'isya',
-    'tahiyyatul_masjid', 'target_baca'
+    'tahajjud', 'doa_malam', 'tahiyyatul_masjid', 'target_baca'
   };
 
   // Tambah Habit Baru
@@ -686,25 +717,27 @@ class HabitProvider extends ChangeNotifier {
     final targetId = _featureHabitAliases[rawId] ?? rawId;
 
     final exact = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
-    if (exact != -1 || targetId != 'dzikir') return exact;
+    if (exact != -1 || (targetId != 'dzikir' && targetId != 'doa')) return exact;
 
-    final dzikirIndexes = <int>[
+    // 'dzikir' & 'doa' mewakili satu grup habit: pilih yang sesuai waktu sekarang.
+    final groupIndexes = <int>[
       for (int i = 0; i < _habits.length; i++)
-        if (_habits[i].categoryGroup.toLowerCase() == 'dzikir') i,
+        if (_habits[i].categoryGroup.toLowerCase() == targetId) i,
     ];
-    if (dzikirIndexes.isEmpty) return -1;
+    if (groupIndexes.isEmpty) return -1;
 
     final slot = _timeSlotForHour(DateTime.now().hour);
-    for (final i in dzikirIndexes) {
+    for (final i in groupIndexes) {
       if (_habits[i].timeSlot == slot && _habits[i].isCompleted != completed) return i;
     }
-    for (final i in dzikirIndexes) {
+    for (final i in groupIndexes) {
       if (_habits[i].isCompleted != completed) return i;
     }
     return -1;
   }
 
   void markFeatureHabitCompleted(String habitId, {bool completed = true}) {
+    _syncCompletionWithToday();
     final index = _resolveFeatureHabitIndex(habitId, completed);
     if (index != -1 && _habits[index].isCompleted != completed) {
       toggleHabit(_habits[index].id);
@@ -817,14 +850,7 @@ class HabitProvider extends ChangeNotifier {
 
     // Status selesai hari ini selalu diambil dari penyimpanan, termasuk yang
     // belum selesai, agar data hari sebelumnya / hasil restore tidak terbawa.
-    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr).toSet();
-    for (int i = 0; i < _habits.length; i++) {
-      final h = _habits[i];
-      final done = completedToday.contains(h.id);
-      if (h.isCompleted != done) {
-        _habits[i] = h.copyWith(isCompleted: done);
-      }
-    }
+    _applyCompletionFor(todayStr);
 
     // Refresh 5 kategori habit hari ini
     await refreshTodayProgressAndStreak();

@@ -64,6 +64,27 @@ class HabitProgressService {
   static FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   static String? get _uid => FirebaseGuard.currentUid;
 
+  /// Prefix kunci daftar habit selesai per hari (sama dengan StorageService).
+  static const String _keyCompletedHabitsPrefix = 'completed_habits_';
+
+  static const Set<String> _shalatHabitIds = {
+    'subuh', 'dhuha', 'dzuhur', 'ashar', 'maghrib', 'isya', 'tahajjud', 'tahiyyatul_masjid',
+  };
+
+  /// Kategori progres harian ('Shalat', 'Al-Qur'an', 'Doa', 'Dzikir', 'Puasa')
+  /// untuk ID habit, atau `null` bila habit tidak masuk kategori mana pun.
+  static String? categoryForHabitId(String habitId) {
+    final id = habitId.toLowerCase();
+    if (_shalatHabitIds.contains(id) || id.startsWith('sholat') || id.startsWith('shalat')) {
+      return 'Shalat';
+    }
+    if (id == 'target_baca' || id.contains('tilawah') || id.contains('quran')) return 'Al-Qur\'an';
+    if (id.startsWith('doa')) return 'Doa';
+    if (id.startsWith('dzikir')) return 'Dzikir';
+    if (id.startsWith('puasa')) return 'Puasa';
+    return null;
+  }
+
   static String get todayKey => StreakHelper.formatDate(DateTime.now());
   static String get yesterdayKey =>
       StreakHelper.formatDate(DateTime.now().subtract(const Duration(days: 1)));
@@ -184,6 +205,29 @@ class HabitProgressService {
     if (puasaDirect) {
       puasaDone = true;
       puasaScheduled = true;
+    }
+
+    // 6. Habit yang dicentang langsung di halaman Habit juga dihitung
+    final completedHabitIds = prefs.getStringList('$_keyCompletedHabitsPrefix$today') ?? const [];
+    for (final id in completedHabitIds) {
+      switch (categoryForHabitId(id)) {
+        case 'Shalat':
+          shalatDone = true;
+          break;
+        case 'Al-Qur\'an':
+          quranDone = true;
+          break;
+        case 'Doa':
+          doaDone = true;
+          break;
+        case 'Dzikir':
+          dzikirDone = true;
+          break;
+        case 'Puasa':
+          puasaDone = true;
+          puasaScheduled = true;
+          break;
+      }
     }
 
     return {
