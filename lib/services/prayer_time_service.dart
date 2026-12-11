@@ -13,7 +13,7 @@ class PrayerTimeService {
   // Cache ID kota umum untuk menghemat request
   static final Map<String, String> _knownCityIds = {
     'palembang': '1afa34a7f984eeabdbb0a7d494132ee5',
-    'jakarta': '1afa34a7f984eeabdbb0a7d494132ee6', // default fallback lookup
+    'jakarta': '58a2fc6ed39fd083f55d4182bf88826d', // KOTA JAKARTA
   };
 
   /// Cari ID Kota berdasarkan nama (misal: "Palembang")
