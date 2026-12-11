@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:muslim_habit/services/storage_service.dart';
 import 'package:muslim_habit/providers/habit_provider.dart';
+import 'package:muslim_habit/services/habit_progress_service.dart';
 
 import 'helpers/fake_platforms.dart';
 
@@ -61,6 +62,21 @@ void main() {
       await storageService.setUserPoints(0);
       final habitProvider = HabitProvider(storageService);
       expect(habitProvider.userPoints, 0);
+    });
+
+    test('Habit yang dicentang di halaman Habit ikut menaikkan progres kategori', () async {
+      final habitProvider = HabitProvider(storageService);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(habitProvider.todayCategoriesStatus['Doa'], isFalse);
+
+      habitProvider.toggleHabit('doa_pagi');
+      habitProvider.toggleHabit('dzuhur');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final status = await HabitProgressService.checkTodayHabitCategories();
+      expect(status['Doa'], isTrue);
+      expect(status['Shalat'], isTrue);
+      expect(status['Dzikir'], isFalse);
     });
   });
 }
