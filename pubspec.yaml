@@ -67,6 +67,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.3
+  # Pengganti plugin native untuk unit test (lihat test/helpers/fake_platforms.dart)
+  flutter_local_notifications_platform_interface: ^8.0.0
+  just_audio_platform_interface: ^4.6.0
 
 flutter_launcher_icons:
   android: true
