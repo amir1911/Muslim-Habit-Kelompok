@@ -401,6 +401,19 @@ class HabitProvider extends ChangeNotifier {
     return _habits.where((h) => h.categoryGroup.toLowerCase() == categoryGroup.toLowerCase()).toList();
   }
 
+  static const String _keyBoostedHabitsPrefix = 'muslim_habit_boosted_habit_ids_';
+
+  /// Apakah Booster 2x XP dari toko maskot sedang aktif.
+  bool get isPointBoosterActive {
+    final expiresAt = _storageService.getBoosterExpiresAt();
+    return expiresAt != null && DateTime.now().millisecondsSinceEpoch < expiresAt;
+  }
+
+  Set<String> _boostedHabitIds(String dateKey) {
+    final raw = _storageService.getString('$_keyBoostedHabitsPrefix$dateKey') ?? '';
+    return raw.split(',').where((id) => id.isNotEmpty).toSet();
+  }
+
   // Toggle Centang Selesai Habit
   void toggleHabit(String id, {bool is2xBooster = false}) async {
     final index = _habits.indexWhere((h) => h.id == id);
@@ -418,7 +431,16 @@ class HabitProvider extends ChangeNotifier {
 
       final todayStr = StreakHelper.formatDate(DateTime.now());
 
-      final pointsToAward = is2xBooster ? current.points * 2 : current.points;
+      // Booster 2x XP (Ramuan Bintang dari toko maskot). Habit yang selesai saat
+      // booster aktif dicatat, agar saat dibatalkan poin yang ditarik sama besar.
+      final boostedIds = _boostedHabitIds(todayStr);
+      final bool doublePoints = newStatus
+          ? (is2xBooster || isPointBoosterActive)
+          : boostedIds.remove(current.id);
+      if (newStatus && doublePoints) boostedIds.add(current.id);
+      _storageService.setString('$_keyBoostedHabitsPrefix$todayStr', boostedIds.join(','));
+
+      final pointsToAward = doublePoints ? current.points * 2 : current.points;
       if (newStatus) {
         _userPoints += pointsToAward;
       } else {
