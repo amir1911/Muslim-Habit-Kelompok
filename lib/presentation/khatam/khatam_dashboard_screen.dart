@@ -16,12 +16,13 @@ class KhatamDashboardScreen extends StatelessWidget {
     final prov = context.watch<KhatamProvider>();
     final plan = prov.activePlan;
 
-    // Nilai dinamis dengan fallback jika belum ada plan aktif
-    final currentJuz = plan?.currentJuz ?? 14;
-    final progressPct = plan != null ? (plan.progressPercentage).round() : 45;
-    final completedCount = plan != null ? (currentJuz - 1).clamp(0, 30) : 13;
+    // Belum ada plan aktif: mulai dari Juz 1 tanpa progres.
+    final currentJuz = plan?.currentJuz ?? 1;
+    final progressPct = (plan?.progressPercentage ?? 0).round();
+    final completedJuz = plan?.completedJuzList ?? const <int>{};
+    final completedCount = completedJuz.length;
     final nextJuz = (currentJuz < 30) ? currentJuz + 1 : 30;
-    final estimatedDays = plan?.estimatedDaysRemaining ?? 16;
+    final estimatedDays = plan?.estimatedDaysRemaining ?? 30;
     final dailyTargetStr = plan != null
         ? (plan.dailyJuzTarget >= 1.0
             ? '${plan.dailyJuzTarget.toStringAsFixed(plan.dailyJuzTarget == plan.dailyJuzTarget.roundToDouble() ? 0 : 1)} Juz/hari'
@@ -327,7 +328,7 @@ class KhatamDashboardScreen extends StatelessWidget {
                 itemCount: 30,
                 itemBuilder: (context, index) {
                   final juzNum = index + 1;
-                  final isCompleted = juzNum < currentJuz;
+                  final isCompleted = completedJuz.contains(juzNum);
                   final isCurrent = juzNum == currentJuz;
 
                   return GestureDetector(

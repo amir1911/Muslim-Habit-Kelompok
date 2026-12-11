@@ -149,4 +149,29 @@ void main() {
       expect(plan.estimatedDaysRemaining, 17);
     });
   });
+
+  group('Perhitungan progres khatam', () {
+    test('Bacaan sebagian di dua Juz sama-sama dihitung', () {
+      // 74 ayat di Juz 1 (setengah dari 148) dan 1 Juz 30 penuh selesai.
+      final keys = <String>{
+        for (int a = 1; a <= 7; a++) '1:$a',
+        for (int a = 1; a <= 67; a++) '2:$a',
+      };
+      final pct = JuzMetadata.overallProgressPercent({30}, keys);
+      expect(pct, closeTo((1 + 74 / 148) / 30 * 100, 0.01));
+    });
+
+    test('Juz yang ditandai selesai tidak dihitung dua kali', () {
+      final keys = <String>{for (int a = 1; a <= 7; a++) '1:$a'};
+      expect(JuzMetadata.overallProgressPercent({1}, keys), closeTo(100 / 30, 0.01));
+    });
+
+    test('Batas Juz memakai ayat awal dan akhirnya', () {
+      final juz2 = JuzMetadata.getByJuzNumber(2);
+      expect(juz2.containsAyah(2, 141), isFalse);
+      expect(juz2.containsAyah(2, 142), isTrue);
+      expect(juz2.containsAyah(2, 252), isTrue);
+      expect(juz2.containsAyah(2, 253), isFalse);
+    });
+  });
 }

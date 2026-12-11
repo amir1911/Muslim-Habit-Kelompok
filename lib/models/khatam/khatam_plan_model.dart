@@ -54,6 +54,42 @@ class JuzMetadata {
     JuzMetadata(juzNumber: 30, name: 'An-Naba\'', startSurah: 78, startAyah: 1, endSurah: 114, endAyah: 6, totalAyahs: 564),
   ];
 
+  /// Apakah ayat (surah:ayat) termasuk dalam rentang Juz ini.
+  bool containsAyah(int surah, int ayah) {
+    final afterStart = surah > startSurah || (surah == startSurah && ayah >= startAyah);
+    final beforeEnd = surah < endSurah || (surah == endSurah && ayah <= endAyah);
+    return afterStart && beforeEnd;
+  }
+
+  /// Progres khatam (0-100) dari Juz yang selesai ditambah ayat yang sudah
+  /// dibaca di Juz lain, sehingga bacaan sebagian di beberapa Juz tetap dihitung.
+  static double overallProgressPercent(Set<int> completedJuz, Set<String> readAyahKeys) {
+    final readPerJuz = <int, int>{};
+    for (final key in readAyahKeys) {
+      final parts = key.split(':');
+      if (parts.length != 2) continue;
+      final surah = int.tryParse(parts[0]);
+      final ayah = int.tryParse(parts[1]);
+      if (surah == null || ayah == null) continue;
+      for (final juz in allJuz) {
+        if (juz.containsAyah(surah, ayah)) {
+          readPerJuz[juz.juzNumber] = (readPerJuz[juz.juzNumber] ?? 0) + 1;
+          break;
+        }
+      }
+    }
+
+    double finished = 0;
+    for (final juz in allJuz) {
+      if (completedJuz.contains(juz.juzNumber)) {
+        finished += 1;
+      } else if (juz.totalAyahs > 0) {
+        finished += ((readPerJuz[juz.juzNumber] ?? 0) / juz.totalAyahs).clamp(0.0, 1.0);
+      }
+    }
+    return (finished / 30.0 * 100).clamp(0.0, 100.0);
+  }
+
   static JuzMetadata getByJuzNumber(int juz) {
     if (juz < 1) return allJuz.first;
     if (juz > 30) return allJuz.last;

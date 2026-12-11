@@ -315,13 +315,8 @@ class KhatamProvider extends ChangeNotifier {
       updatedCompletedJuz.add(_viewingJuz);
     }
 
-    // Hitung total progres 30 Juz
-    final totalJuzFinished = updatedCompletedJuz.length;
-    final double juzPart = _flattenedAyahs.isNotEmpty
-        ? (readInThisJuz / _flattenedAyahs.length)
-        : 0.0;
-    final totalProgress = ((totalJuzFinished + (updatedCompletedJuz.contains(_viewingJuz) ? 0 : juzPart)) / 30.0 * 100)
-        .clamp(0.0, 100.0);
+    // Hitung total progres 30 Juz, termasuk bacaan sebagian di Juz lain
+    final totalProgress = JuzMetadata.overallProgressPercent(updatedCompletedJuz, updatedKeys);
 
     final updatedPlan = _activePlan!.copyWith(
       currentJuz: _viewingJuz,
@@ -391,7 +386,8 @@ class KhatamProvider extends ChangeNotifier {
     if (_activePlan == null) return;
     final updatedCompleted = Set<int>.from(_activePlan!.completedJuzList)..add(juzNumber);
     final nextJuzVal = (juzNumber < 30) ? juzNumber + 1 : 30;
-    final totalProgress = (updatedCompleted.length / 30.0 * 100).clamp(0.0, 100.0);
+    final totalProgress =
+        JuzMetadata.overallProgressPercent(updatedCompleted, _activePlan!.readAyahKeys);
 
     final updatedPlan = _activePlan!.copyWith(
       currentJuz: nextJuzVal,
