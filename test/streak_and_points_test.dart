@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:muslimhabit/core/utils/streak_helper.dart';
+import 'package:muslim_habit/core/utils/streak_helper.dart';
 
 void main() {
   group('StreakHelper Unit Tests', () {
