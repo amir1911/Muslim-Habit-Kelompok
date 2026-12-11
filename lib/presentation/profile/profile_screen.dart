@@ -30,7 +30,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late StorageService _storage;
-  String _userEmail = 'ahmad.husain@email.com';
+  String _userEmail = '';
 
   @override
   void initState() {
@@ -47,7 +47,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _storage = context.read<StorageService>();
         _userEmail = _storage.getUserEmail();
       } catch (_) {
-        _userEmail = 'ahmad.husain@email.com';
+        _userEmail = '';
       }
     }
   }
@@ -55,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final habitProv = context.watch<HabitProvider>();
-    final userName = habitProv.userName.isNotEmpty ? habitProv.userName : 'Ahmad Husain';
+    final userName = habitProv.userName.isNotEmpty ? habitProv.userName : 'Sahabat Muslim';
     final userLevel = habitProv.userLevel;
     final streak = habitProv.streakCount;
     final xp = habitProv.userPoints;

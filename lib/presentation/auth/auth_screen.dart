@@ -362,7 +362,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (e.code == 'operation-not-allowed' || e.code == 'missing-google-token') {
           final storage = context.read<StorageService>();
           final savedName = storage.getUserName();
-          final nameToUse = (savedName.isNotEmpty && savedName != 'Sahabat Muslim') ? savedName : 'Ahmad Husain';
+          final nameToUse = savedName.isNotEmpty ? savedName : 'Sahabat Muslim';
           context.read<HabitProvider>().setUserName(nameToUse);
           await storage.setUserName(nameToUse);
           _showInfoSnackBar('Google Auth belum aktif di Firebase Console. Masuk dalam sesi lokal.');
@@ -392,7 +392,7 @@ class _AuthScreenState extends State<AuthScreen> {
           // Fallback jika konfigurasi OAuth/SHA-1 Firebase belum selesai
           final storage = context.read<StorageService>();
           final savedName = storage.getUserName();
-          final nameToUse = (savedName.isNotEmpty && savedName != 'Sahabat Muslim') ? savedName : 'Ahmad Husain';
+          final nameToUse = savedName.isNotEmpty ? savedName : 'Sahabat Muslim';
           context.read<HabitProvider>().setUserName(nameToUse);
           await storage.setUserName(nameToUse);
           _navigateAfterLogin();

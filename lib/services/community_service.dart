@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../core/utils/firebase_guard.dart';
 import '../models/community/user_profile_model.dart';
 import '../models/community/community_model.dart';
 import '../models/community/community_post_model.dart';
@@ -12,7 +12,6 @@ import '../models/community/community_notification_model.dart';
 
 class CommunityService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   static const String _prefKeyFriends = 'community_friends_v1';
   static const String _prefKeyCommunities = 'community_list_v1';
@@ -28,14 +27,28 @@ class CommunityService {
 
   UserProfileModel get currentUserProfile {
     if (_currentUserProfile != null) return _currentUserProfile!;
-    final fbUser = _auth.currentUser;
+    return _buildDefaultProfile(null);
+  }
+
+  /// Profil komunitas dari akun yang sedang masuk. Tanpa nama di Firebase
+  /// (daftar dengan email), pakai nama & email yang disimpan saat login,
+  /// bukan nama contoh.
+  UserProfileModel _buildDefaultProfile(SharedPreferences? prefs) {
+    final fbUser = FirebaseGuard.currentUser;
+    final savedName = prefs?.getString('user_display_name') ?? '';
+    final savedEmail = prefs?.getString('user_email_address') ?? '';
+    final fbName = fbUser?.displayName ?? '';
+    final displayName = fbName.isNotEmpty
+        ? fbName
+        : (savedName.isNotEmpty ? savedName : 'Sahabat Muslim');
+    final email = (fbUser?.email?.isNotEmpty ?? false) ? fbUser!.email! : savedEmail;
     return UserProfileModel(
       userId: fbUser?.uid ?? 'my_user_001',
-      username: fbUser?.displayName?.toLowerCase().replaceAll(' ', '_') ?? 'ahmad_muslim',
-      displayName: fbUser?.displayName ?? 'Ahmad Santoso',
+      username: displayName.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+      displayName: displayName,
       photoUrl: fbUser?.photoURL ?? '',
       bio: 'Istiqomah dalam ibadah dan kebaikan 🌿',
-      phoneOrEmail: fbUser?.email ?? 'ahmad@muslimhabit.app',
+      phoneOrEmail: email,
       isOnline: true,
       lastActive: DateTime.now(),
     );
@@ -49,18 +62,12 @@ class CommunityService {
         _currentUserProfile = UserProfileModel.fromJson(jsonDecode(profileStr));
       } catch (_) {}
     }
+    // Profil contoh lama ('Ahmad Santoso') yang sempat tersimpan dibuat ulang.
+    if (_currentUserProfile?.displayName == 'Ahmad Santoso') {
+      _currentUserProfile = null;
+    }
     if (_currentUserProfile == null) {
-      final fbUser = _auth.currentUser;
-      _currentUserProfile = UserProfileModel(
-        userId: fbUser?.uid ?? 'my_user_001',
-        username: fbUser?.displayName?.toLowerCase().replaceAll(' ', '_') ?? 'ahmad_muslim',
-        displayName: fbUser?.displayName ?? 'Ahmad Santoso',
-        photoUrl: fbUser?.photoURL ?? '',
-        bio: 'Istiqomah dalam ibadah dan kebaikan 🌿',
-        phoneOrEmail: fbUser?.email ?? 'ahmad@muslimhabit.app',
-        isOnline: true,
-        lastActive: DateTime.now(),
-      );
+      _currentUserProfile = _buildDefaultProfile(prefs);
       await prefs.setString(_prefKeyUserProfile, jsonEncode(_currentUserProfile!.toJson()));
     }
 
