@@ -358,9 +358,39 @@ class HabitProvider extends ChangeNotifier {
     ),
   ];
 
-  List<HabitItem> get allHabits => List.unmodifiable(_habits);
+  /// Tanggal yang status selesai di [_habits] wakili. Bila aplikasi tetap
+  /// terbuka melewati tengah malam, status diambil ulang untuk hari baru.
+  String _statusDateKey = '';
+
+  /// Hanya untuk test: anggap status habit dimuat pada [dateKey].
+  @visibleForTesting
+  void debugSetStatusDateKey(String dateKey) => _statusDateKey = dateKey;
+
+  void _syncCompletionWithToday() {
+    final todayStr = StreakHelper.formatDate(DateTime.now());
+    if (_statusDateKey.isEmpty || _statusDateKey == todayStr) return;
+    _applyCompletionFor(todayStr);
+  }
+
+  void _applyCompletionFor(String dateKey) {
+    final completed = _storageService.getDailyCompletedHabitIds(dateKey).toSet();
+    for (int i = 0; i < _habits.length; i++) {
+      final h = _habits[i];
+      final done = completed.contains(h.id);
+      if (h.isCompleted != done) {
+        _habits[i] = h.copyWith(isCompleted: done, recordedTime: done ? h.recordedTime : null);
+      }
+    }
+    _statusDateKey = dateKey;
+  }
+
+  List<HabitItem> get allHabits {
+    _syncCompletionWithToday();
+    return List.unmodifiable(_habits);
+  }
 
   List<HabitItem> get habits {
+    _syncCompletionWithToday();
     if (_selectedCategory == 'wajib') {
       return _habits.where((h) => h.category == HabitCategory.wajib).toList();
     } else if (_selectedCategory == 'sunnah') {
@@ -416,6 +446,7 @@ class HabitProvider extends ChangeNotifier {
 
   // Toggle Centang Selesai Habit
   void toggleHabit(String id, {bool is2xBooster = false}) async {
+    _syncCompletionWithToday();
     final index = _habits.indexWhere((h) => h.id == id);
     if (index != -1) {
       final current = _habits[index];
@@ -706,6 +737,7 @@ class HabitProvider extends ChangeNotifier {
   }
 
   void markFeatureHabitCompleted(String habitId, {bool completed = true}) {
+    _syncCompletionWithToday();
     final index = _resolveFeatureHabitIndex(habitId, completed);
     if (index != -1 && _habits[index].isCompleted != completed) {
       toggleHabit(_habits[index].id);
@@ -818,14 +850,7 @@ class HabitProvider extends ChangeNotifier {
 
     // Status selesai hari ini selalu diambil dari penyimpanan, termasuk yang
     // belum selesai, agar data hari sebelumnya / hasil restore tidak terbawa.
-    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr).toSet();
-    for (int i = 0; i < _habits.length; i++) {
-      final h = _habits[i];
-      final done = completedToday.contains(h.id);
-      if (h.isCompleted != done) {
-        _habits[i] = h.copyWith(isCompleted: done);
-      }
-    }
+    _applyCompletionFor(todayStr);
 
     // Refresh 5 kategori habit hari ini
     await refreshTodayProgressAndStreak();

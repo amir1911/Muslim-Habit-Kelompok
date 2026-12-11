@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:muslim_habit/services/storage_service.dart';
+import 'package:muslim_habit/core/utils/streak_helper.dart';
 import 'package:muslim_habit/providers/habit_provider.dart';
 import 'package:muslim_habit/services/habit_progress_service.dart';
 
@@ -90,6 +91,24 @@ void main() {
           .length;
       expect(doaDone, 1);
       expect(habitProvider.allHabits.firstWhere((h) => h.id == 'target_baca').isCompleted, isTrue);
+    });
+
+    test('Lewat tengah malam, centang kemarin tidak tersalin ke hari ini', () async {
+      final habitProvider = HabitProvider(storageService);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final today = StreakHelper.formatDate(DateTime.now());
+
+      // Hari sebelumnya: Subuh dicentang, lalu aplikasi tetap terbuka sampai besok.
+      habitProvider.toggleHabit('subuh');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await storageService.setDailyCompletedHabitIds(today, []);
+      habitProvider.debugSetStatusDateKey('2000-01-01');
+
+      habitProvider.toggleHabit('dzuhur');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(storageService.getDailyCompletedHabitIds(today), ['dzuhur']);
+      expect(habitProvider.allHabits.firstWhere((h) => h.id == 'subuh').isCompleted, isFalse);
     });
   });
 }
