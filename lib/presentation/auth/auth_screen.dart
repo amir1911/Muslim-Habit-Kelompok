@@ -1096,10 +1096,15 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ),
-            decoration: const InputDecoration(
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
               border: InputBorder.none,
               hintText: '812-3456-7890',
+              hintStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: const Color(0xFFB0B8A5),
+              ),
             ),
             onChanged: (phone) {
               _completePhoneNumber = phone.completeNumber;
