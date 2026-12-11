@@ -112,6 +112,7 @@ class StorageService {
 
   String? getUserPassword() => _prefs.getString(_keyUserPassword);
   Future<void> setUserPassword(String password) => _prefs.setString(_keyUserPassword, password);
+  Future<void> clearUserPassword() => _prefs.remove(_keyUserPassword);
 
   String getUserPhoneNumber() => _prefs.getString(_keyUserPhoneNumber) ?? '';
   Future<void> setUserPhoneNumber(String phone) => _prefs.setString(_keyUserPhoneNumber, phone);

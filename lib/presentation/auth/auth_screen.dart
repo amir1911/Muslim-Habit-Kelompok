@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/country_picker_dialog.dart';
-import 'package:intl_phone_field/phone_number.dart';
 import '../../providers/habit_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/storage_service.dart';
@@ -52,16 +51,14 @@ class _AuthScreenState extends State<AuthScreen> {
         final storage = context.read<StorageService>();
         final savedEmail = storage.getUserEmail();
         final savedName = storage.getUserName();
-        final savedPass = storage.getUserPassword();
         if (savedEmail.isNotEmpty && savedEmail != 'ahmad.husain@email.com') {
           _emailController.text = savedEmail;
         }
-        if (savedName.isNotEmpty && savedName != 'Sahabat Muslim') {
+        if (_isRegister && savedName.isNotEmpty && savedName != 'Sahabat Muslim') {
           _nameController.text = savedName;
         }
-        if (savedPass != null && savedPass.isNotEmpty) {
-          _passwordController.text = savedPass;
-        }
+        // Sisa kata sandi dari versi lama dihapus dari perangkat.
+        storage.clearUserPassword();
       }
     });
   }
@@ -129,7 +126,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _showErrorSnackBar('Harap masukkan alamat email.');
       return;
     }
-    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(email)) {
       _showErrorSnackBar('Format email tidak valid.');
       return;
     }
@@ -150,153 +147,109 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
     if (_isRegister && !_isPhoneValid) {
-      _showErrorSnackBar('Nomor telepon tidak sesuai dengan format negara yang dipilih.');
+      _showErrorSnackBar(
+        'Nomor telepon tidak sesuai dengan format negara yang dipilih.',
+      );
       return;
     }
 
     setState(() => _isLoading = true);
+    final authService = context.read<AuthService>();
+    final storage = context.read<StorageService>();
+    final habitProvider = context.read<HabitProvider>();
 
     try {
-      final authService = context.read<AuthService>();
-      final storage = context.read<StorageService>();
-      UserCredential? credential;
-
       if (_isRegister) {
-        // Simpan data pendaftaran secara lokal agar selalu dapat login
-        await storage.setUserEmail(email);
-        await storage.setUserPassword(password);
+        // Akun dibuat di Firebase Authentication; baru lanjut bila berhasil.
+        final credential = await authService.registerWithEmailPassword(
+          email: email,
+          password: password,
+          displayName: name,
+        );
+        await _saveSignedInProfile(
+          storage,
+          habitProvider,
+          name: name,
+          email: credential?.user?.email ?? email,
+        );
         await storage.setUserPhoneNumber(_completePhoneNumber);
-        if (name.isNotEmpty) {
-          await storage.setUserName(name);
-          if (mounted) context.read<HabitProvider>().setUserName(name);
-        }
-
-        try {
-          credential = await authService.registerWithEmailPassword(
-            email: email,
-            password: password,
-            displayName: name,
-          );
-        } catch (e) {
-          debugPrint('Firebase register background error: $e');
-        }
-
-        if (mounted) {
-          _navigateToOnboarding();
-          return;
-        }
+        if (mounted) _navigateToOnboarding();
       } else {
-        try {
-          credential = await authService.signInWithEmailPassword(
-            email: email,
-            password: password,
-          );
-        } on FirebaseAuthException {
-          rethrow;
-        } catch (e) {
-          debugPrint('Firebase signIn error: $e');
-          rethrow;
-        }
-
-        if (credential != null && mounted) {
-          final displayName = credential.user?.displayName ?? name;
-          if (displayName.isNotEmpty) {
-            context.read<HabitProvider>().setUserName(displayName);
-            await storage.setUserName(displayName);
-          }
-          await storage.setUserEmail(email);
-          await storage.setUserPassword(password);
-          _navigateAfterLogin();
-          return;
-        }
+        final credential = await authService.signInWithEmailPassword(
+          email: email,
+          password: password,
+        );
+        final user = credential?.user;
+        await _saveSignedInProfile(
+          storage,
+          habitProvider,
+          name: user?.displayName ?? '',
+          email: user?.email ?? email,
+        );
+        if (mounted) _navigateAfterLogin();
       }
     } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        final storage = context.read<StorageService>();
-        final savedEmail = storage.getUserEmail();
-        final savedPass = storage.getUserPassword();
-        final savedName = storage.getUserName();
-
-        final isEmailMatch = savedEmail.toLowerCase().trim() == email.toLowerCase().trim();
-        final isPasswordMatch = (savedPass != null && savedPass == password);
-
-        // Jika akun cocok dengan sesi lokal atau provider belum aktif di Firebase Console
-        if (isEmailMatch && isPasswordMatch) {
-          context.read<HabitProvider>().setUserName(savedName);
-          _showInfoSnackBar('Berhasil masuk.');
-          _navigateAfterLogin();
-          return;
-        } else if (isEmailMatch && savedPass != null && !isPasswordMatch) {
-          _showErrorSnackBar('Kata sandi yang Anda masukkan salah.');
-          return;
-        } else if (e.code == 'operation-not-allowed' || e.code == 'user-not-found' || e.code == 'invalid-credential') {
-          // Jika akun belum masuk di Firebase Cloud namun pengguna ingin masuk, gunakan kredensial lokal
-          final userDisplayName = (savedName.isNotEmpty && savedName != 'Sahabat Muslim')
-              ? savedName
-              : (email.contains('@') ? email.split('@').first : 'Pengguna');
-          await storage.setUserEmail(email);
-          await storage.setUserPassword(password);
-          await storage.setUserName(userDisplayName);
-          context.read<HabitProvider>().setUserName(userDisplayName);
-          _showInfoSnackBar('Berhasil masuk.');
-          _navigateAfterLogin();
-          return;
-        }
-
-        String message = 'Terjadi kesalahan saat masuk.';
-        switch (e.code) {
-          case 'user-not-found':
-            message = 'Akun dengan email ini tidak ditemukan.';
-            break;
-          case 'wrong-password':
-          case 'invalid-credential':
-            message = 'Kata sandi atau email yang Anda masukkan salah.';
-            break;
-          case 'email-already-in-use':
-            message = 'Email ini sudah terdaftar. Silakan gunakan menu Masuk.';
-            break;
-          case 'invalid-email':
-            message = 'Format alamat email tidak valid.';
-            break;
-          case 'weak-password':
-            message = 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.';
-            break;
-          case 'network-request-failed':
-            message = 'Koneksi internet bermasalah. Periksa jaringan Anda.';
-            break;
-          case 'too-many-requests':
-            message = 'Terlalu banyak percobaan gagal. Silakan coba lagi nanti.';
-            break;
-          default:
-            message = e.message ?? 'Gagal memproses autentikasi (${e.code}).';
-        }
-        _showErrorSnackBar(message);
-      }
+      if (mounted) _showErrorSnackBar(_emailAuthErrorMessage(e));
     } catch (e) {
+      debugPrint('Auth email error: $e');
       if (mounted) {
-        if (e.toString().contains('network') || e.toString().contains('SocketException')) {
-          _showErrorSnackBar('Koneksi internet bermasalah. Periksa jaringan Anda.');
-        } else {
-          debugPrint('Auth exception fallback: $e');
-          final storage = context.read<StorageService>();
-          final savedName = storage.getUserName();
-          final userDisplayName = name.isNotEmpty
-              ? name
-              : (savedName.isNotEmpty && savedName != 'Sahabat Muslim'
-                  ? savedName
-                  : (email.contains('@') ? email.split('@').first : 'Pengguna'));
-          await storage.setUserEmail(email);
-          await storage.setUserPassword(password);
-          await storage.setUserName(userDisplayName);
-          context.read<HabitProvider>().setUserName(userDisplayName);
-          _showInfoSnackBar('Berhasil masuk.');
-          _navigateAfterLogin();
-        }
+        _showErrorSnackBar(
+          _isNetworkError(e)
+              ? 'Koneksi internet bermasalah. Periksa jaringan Anda.'
+              : 'Terjadi kesalahan. Silakan coba lagi.',
+        );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Simpan nama & email akun yang berhasil masuk untuk tampilan aplikasi.
+  /// Kata sandi tidak pernah disimpan di perangkat.
+  Future<void> _saveSignedInProfile(
+    StorageService storage,
+    HabitProvider habitProvider, {
+    required String name,
+    required String email,
+  }) async {
+    final displayName =
+        name.trim().isNotEmpty
+            ? name.trim()
+            : (email.contains('@') ? email.split('@').first : 'Sahabat Muslim');
+    habitProvider.setUserName(displayName);
+    await storage.setUserName(displayName);
+    await storage.setUserEmail(email);
+    await storage.clearUserPassword();
+  }
+
+  bool _isNetworkError(Object e) {
+    final str = e.toString();
+    return str.contains('network') || str.contains('SocketException');
+  }
+
+  String _emailAuthErrorMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'INVALID_LOGIN_CREDENTIALS':
+        return 'Email atau kata sandi salah. Belum punya akun? Pilih Daftar.';
+      case 'email-already-in-use':
+        return 'Email ini sudah terdaftar. Silakan gunakan menu Masuk.';
+      case 'invalid-email':
+        return 'Format alamat email tidak valid.';
+      case 'weak-password':
+        return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter.';
+      case 'user-disabled':
+        return 'Akun ini telah dinonaktifkan.';
+      case 'operation-not-allowed':
+        return 'Masuk dengan email belum diaktifkan di Firebase.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Periksa jaringan Anda.';
+      case 'too-many-requests':
+        return 'Terlalu banyak percobaan gagal. Silakan coba lagi nanti.';
+      default:
+        return e.message ?? 'Gagal memproses autentikasi (${e.code}).';
     }
   }
 
@@ -307,7 +260,11 @@ class _AuthScreenState extends State<AuthScreen> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         backgroundColor: const Color(0xFF2E7D32),
         behavior: SnackBarBehavior.floating,
@@ -324,7 +281,11 @@ class _AuthScreenState extends State<AuthScreen> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         backgroundColor: const Color(0xFFD32F2F),
         behavior: SnackBarBehavior.floating,
@@ -334,74 +295,84 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  /// Satu klik untuk daftar maupun masuk: akun Google yang belum pernah
+  /// dipakai otomatis dibuatkan akun baru di Firebase.
   void _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
+    final authService = context.read<AuthService>();
+    final storage = context.read<StorageService>();
+    final habitProvider = context.read<HabitProvider>();
     try {
-      final authService = context.read<AuthService>();
       final credential = await authService.signInWithGoogle();
-      
-      // Jika user membatalkan pilihan akun, credential == null (bukan error)
-      if (credential == null) {
-        return;
-      }
 
-      if (mounted) {
-        final storage = context.read<StorageService>();
-        final rawName = credential.user?.displayName;
-        final rawEmail = credential.user?.email ?? 'ahmad.husain@email.com';
-        final displayName = (rawName != null && rawName.isNotEmpty)
-            ? rawName
-            : rawEmail.split('@').first;
-        context.read<HabitProvider>().setUserName(displayName);
-        await storage.setUserName(displayName);
-        await storage.setUserEmail(rawEmail);
+      // Pengguna menutup pemilih akun: bukan error.
+      if (credential == null || credential.user == null) return;
+
+      final user = credential.user!;
+      await _saveSignedInProfile(
+        storage,
+        habitProvider,
+        name: user.displayName ?? '',
+        email: user.email ?? '',
+      );
+      if (!mounted) return;
+      if (credential.additionalUserInfo?.isNewUser ?? false) {
+        _showInfoSnackBar('Akun berhasil dibuat dengan Google.');
+        _navigateToOnboarding();
+      } else {
         _navigateAfterLogin();
       }
     } on FirebaseAuthException catch (e) {
-      if (mounted) {
-        if (e.code == 'operation-not-allowed' || e.code == 'missing-google-token') {
-          final storage = context.read<StorageService>();
-          final savedName = storage.getUserName();
-          final nameToUse = savedName.isNotEmpty ? savedName : 'Sahabat Muslim';
-          context.read<HabitProvider>().setUserName(nameToUse);
-          await storage.setUserName(nameToUse);
-          _showInfoSnackBar('Google Auth belum aktif di Firebase Console. Masuk dalam sesi lokal.');
-          _navigateAfterLogin();
-          return;
-        }
-
-        String msg = 'Gagal masuk dengan Google.';
-        if (e.code == 'network-request-failed') {
-          msg = 'Koneksi internet bermasalah. Periksa jaringan Anda.';
-        } else if (e.code == 'account-exists-with-different-credential') {
-          msg = 'Email ini sudah terdaftar dengan metode masuk lain.';
-        } else {
-          msg = e.message ?? 'Autentikasi Google ditolak (${e.code}).';
-        }
-        _showErrorSnackBar(msg);
+      if (!mounted) return;
+      switch (e.code) {
+        case 'network-request-failed':
+          _showErrorSnackBar(
+            'Koneksi internet bermasalah. Periksa jaringan Anda.',
+          );
+          break;
+        case 'account-exists-with-different-credential':
+          _showErrorSnackBar(
+            'Email ini sudah terdaftar dengan metode masuk lain.',
+          );
+          break;
+        case 'operation-not-allowed':
+          _showErrorSnackBar(
+            'Masuk dengan Google belum diaktifkan di Firebase.',
+          );
+          break;
+        case 'missing-google-token':
+          _showErrorSnackBar(_googleConfigMessage);
+          break;
+        default:
+          _showErrorSnackBar(
+            e.message ?? 'Gagal masuk dengan Google (${e.code}).',
+          );
       }
     } catch (e) {
-      if (mounted) {
-        final str = e.toString();
-        if (str.contains('sign_in_canceled') || str.contains('canceled')) {
-          // User membatalkan pemilihan akun — tidak perlu tampilkan error
-          return;
-        } else if (str.contains('network') || str.contains('SocketException')) {
-          _showErrorSnackBar('Koneksi internet bermasalah. Periksa jaringan Anda.');
-        } else {
-          // Fallback jika konfigurasi OAuth/SHA-1 Firebase belum selesai
-          final storage = context.read<StorageService>();
-          final savedName = storage.getUserName();
-          final nameToUse = savedName.isNotEmpty ? savedName : 'Sahabat Muslim';
-          context.read<HabitProvider>().setUserName(nameToUse);
-          await storage.setUserName(nameToUse);
-          _navigateAfterLogin();
-        }
+      debugPrint('Google sign-in error: $e');
+      if (!mounted) return;
+      final str = e.toString();
+      if (str.contains('sign_in_canceled') || str.contains('canceled')) {
+        return;
+      } else if (_isNetworkError(e)) {
+        _showErrorSnackBar(
+          'Koneksi internet bermasalah. Periksa jaringan Anda.',
+        );
+      } else if (str.contains('ApiException: 10') ||
+          str.contains('sign_in_failed')) {
+        // DEVELOPER_ERROR: SHA-1 perangkat build ini belum terdaftar di Firebase.
+        _showErrorSnackBar(_googleConfigMessage);
+      } else {
+        _showErrorSnackBar('Gagal masuk dengan Google. Silakan coba lagi.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  static const String _googleConfigMessage =
+      'Masuk dengan Google belum siap di build ini: SHA-1 aplikasi belum '
+      'terdaftar di Firebase. Gunakan email dulu atau hubungi pengembang.';
 
   void _handleForgotPassword() {
     final emailTextController = TextEditingController(text: _emailController.text.trim());
@@ -671,6 +642,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         _buildHeader(),
                         const SizedBox(height: 24),
 
+                        // Satu klik dengan akun Google
+                        _buildGoogleSignInButton(),
+                        const SizedBox(height: 20),
+                        _buildOrDivider(_isRegister ? 'atau daftar dengan email' : 'atau masuk dengan email'),
+                        const SizedBox(height: 20),
+
                         // Form Fields
                         if (_isRegister) ..._buildSignUpFields() else ..._buildLoginFields(),
 
@@ -743,42 +720,6 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 26),
-
-                        // Divider "Atau masuk dengan"
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Divider(
-                                color: Color(0xFF768E63),
-                                thickness: 1,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                'Atau masuk dengan',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF4A6836),
-                                ),
-                              ),
-                            ),
-                            const Expanded(
-                              child: Divider(
-                                color: Color(0xFF768E63),
-                                thickness: 1,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Social Button (Hanya Google, diposisikan di tengah secara elegan)
-                        Center(
-                          child: _buildGoogleSignInButton(),
                         ),
                         const SizedBox(height: 16),
                       ],
@@ -1126,32 +1067,68 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Widget _buildOrDivider(String label) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: Color(0xFF768E63), thickness: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF4A6836),
+            ),
+          ),
+        ),
+        const Expanded(child: Divider(color: Color(0xFF768E63), thickness: 1)),
+      ],
+    );
+  }
+
   Widget _buildGoogleSignInButton() {
-    return InkWell(
-      onTap: _isLoading ? null : _handleGoogleSignIn,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          color: const Color(0xFF518427),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF518427).withValues(alpha: 0.28),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+    return SizedBox(
+      height: 52,
+      child: OutlinedButton(
+        onPressed: _isLoading ? null : _handleGoogleSignIn,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFFCBD5C0)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(
+                color: Color(0xFF518427),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'G',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              _isRegister ? 'Daftar dengan Google' : 'Masuk dengan Google',
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF2E531C),
+              ),
             ),
           ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          'G',
-          style: GoogleFonts.inter(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            color: Colors.white,
-          ),
         ),
       ),
     );
