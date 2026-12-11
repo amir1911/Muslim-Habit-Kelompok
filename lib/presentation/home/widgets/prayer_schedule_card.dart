@@ -71,12 +71,12 @@ class _PrayerScheduleCardState extends State<PrayerScheduleCard> {
   Widget build(BuildContext context) {
     return Consumer<PrayerTimeProvider>(
       builder: (context, prayerProvider, _) {
-        final times = prayerProvider.prayerTimes;
-        final subuhStr = times['Fajr'] ?? times['Subuh'] ?? '04:30';
-        final dzuhurStr = times['Dhuhr'] ?? times['Dzuhur'] ?? '11:55';
-        final asharStr = times['Asr'] ?? times['Ashar'] ?? '15:30';
-        final maghribStr = times['Maghrib'] ?? '17:50';
-        final isyaStr = times['Isha'] ?? times['Isya'] ?? '19:00';
+        final schedule = prayerProvider.schedule;
+        final subuhStr = schedule.subuh;
+        final dzuhurStr = schedule.dzuhur;
+        final asharStr = schedule.ashar;
+        final maghribStr = schedule.maghrib;
+        final isyaStr = schedule.isya;
         final city = prayerProvider.currentCity.isNotEmpty
             ? prayerProvider.currentCity
             : 'Palembang';
