@@ -605,8 +605,17 @@ class HabitProvider extends ChangeNotifier {
     try {
       final dzikirPagiDone = _habits.any((h) => (h.id == 'dzikir_pagi' || h.title.toLowerCase().contains('dzikir pagi')) && h.isCompleted);
       final dzikirPetangDone = _habits.any((h) => (h.id == 'dzikir_petang' || h.title.toLowerCase().contains('dzikir petang')) && h.isCompleted);
-      final quranDone = _habits.any((h) => (h.id == 'tilawah' || h.title.toLowerCase().contains('qur')) && h.isCompleted);
-      final doaDone = _habits.any((h) => h.title.toLowerCase().contains('doa') && h.isCompleted);
+      // Habit baca bawaan ber-ID 'target_baca' (judul "Target Baca"), jadi cek juga
+      // grup kategorinya dan aktivitas baca Al-Qur'an yang tercatat hari ini.
+      final quranDone = _todayCategoriesStatus['Al-Qur\'an'] == true ||
+          _habits.any((h) =>
+              h.isCompleted &&
+              (h.id == 'target_baca' ||
+                  h.id == 'tilawah' ||
+                  h.title.toLowerCase().contains('qur') ||
+                  h.categoryGroup.toLowerCase().contains('qur')));
+      final doaDone = _todayCategoriesStatus['Doa'] == true ||
+          _habits.any((h) => h.title.toLowerCase().contains('doa') && h.isCompleted);
 
       SmartNotificationService().syncSmartHabitReminders(
         habits: _habits,
