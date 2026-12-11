@@ -161,11 +161,32 @@ class FastingProvider extends ChangeNotifier {
     _syncAlarms();
   }
 
-  Future<void> markCompleted(String id) async {
+  /// Menandai puasa selesai. Mengembalikan `false` bila jadwalnya belum tiba.
+  ///
+  /// Aktivitas puasa (progres kategori & streak) hanya dicatat untuk hari ini;
+  /// menandai jadwal hari lain tidak boleh menambah progres hari ini.
+  Future<bool> markCompleted(String id) async {
+    final idx = _plans.indexWhere((p) => p.id == id);
+    final plan = idx == -1 ? null : _plans[idx];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    if (plan != null) {
+      final planDay = DateTime(plan.date.year, plan.date.month, plan.date.day);
+      if (planDay.isAfter(today)) return false;
+    }
+
     await _fastingService.markCompleted(id);
-    await HabitProgressService.markPuasaActivityToday();
+    if (plan != null &&
+        plan.date.year == today.year &&
+        plan.date.month == today.month &&
+        plan.date.day == today.day) {
+      await HabitProgressService.markPuasaActivityToday(plan.type.name);
+    }
     _plans = await _fastingService.getPlans();
     notifyListeners();
+    _syncAlarms();
+    return true;
   }
 
   Future<void> markSkipped({

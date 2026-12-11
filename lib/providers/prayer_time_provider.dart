@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/prayer_alarm_model.dart';
 import '../models/prayer_schedule.dart';
 import '../services/prayer_time_service.dart';
@@ -10,6 +9,7 @@ import '../services/storage_service.dart';
 import '../services/widget_update_service.dart';
 import '../services/adzan_service.dart';
 import '../services/smart_notification_service.dart';
+import '../core/utils/firebase_guard.dart';
 
 class PrayerTimeProvider extends ChangeNotifier {
   final StorageService _storageService;
@@ -135,7 +135,7 @@ class PrayerTimeProvider extends ChangeNotifier {
 
     // Sinkronisasi ke Cloud Firestore
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')

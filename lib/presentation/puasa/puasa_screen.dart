@@ -627,9 +627,18 @@ class PuasaScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF2E7D32)),
               title: const Text('Tandai Puasa Selesai'),
-              onTap: () {
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
-                provider.markCompleted(plan.id);
+                final done = await provider.markCompleted(plan.id);
+                if (!done) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Puasa ini belum bisa ditandai selesai karena tanggalnya belum tiba.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               },
             ),
 

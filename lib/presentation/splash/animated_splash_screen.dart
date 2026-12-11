@@ -2,12 +2,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/habit_provider.dart';
 import '../shell/main_navigation_shell.dart';
 import '../auth/auth_modal_sheet.dart';
 import '../onboarding/onboarding_welcome_screen.dart';
+import '../../core/utils/firebase_guard.dart';
 
 class AnimatedSplashScreen extends StatefulWidget {
   const AnimatedSplashScreen({super.key});
@@ -84,7 +84,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   void _checkExistingAuthSession() {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         // Jika sudah login, tunggu intro sejenak lalu arahkan langsung ke Home
         Future.delayed(const Duration(milliseconds: 2200), () {

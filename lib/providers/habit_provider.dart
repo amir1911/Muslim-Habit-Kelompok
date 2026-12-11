@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/habit_item.dart';
 import '../models/badge_item.dart';
@@ -11,6 +10,7 @@ import '../services/storage_service.dart';
 import '../services/smart_notification_service.dart';
 import '../services/habit_progress_service.dart';
 import '../core/utils/streak_helper.dart';
+import '../core/utils/firebase_guard.dart';
 
 class HabitProvider extends ChangeNotifier {
   final StorageService _storageService;
@@ -111,9 +111,8 @@ class HabitProvider extends ChangeNotifier {
       timeSuggestion: '04:45 WIB',
       timeSlot: 'pagi',
       scheduledTime: '04:45 AM',
-      recordedTime: '05:10 AM',
       frequency: '1x Setiap Hari',
-      isCompleted: true,
+      isCompleted: false,
       streak: 17,
     ),
     HabitItem(
@@ -402,6 +401,19 @@ class HabitProvider extends ChangeNotifier {
     return _habits.where((h) => h.categoryGroup.toLowerCase() == categoryGroup.toLowerCase()).toList();
   }
 
+  static const String _keyBoostedHabitsPrefix = 'muslim_habit_boosted_habit_ids_';
+
+  /// Apakah Booster 2x XP dari toko maskot sedang aktif.
+  bool get isPointBoosterActive {
+    final expiresAt = _storageService.getBoosterExpiresAt();
+    return expiresAt != null && DateTime.now().millisecondsSinceEpoch < expiresAt;
+  }
+
+  Set<String> _boostedHabitIds(String dateKey) {
+    final raw = _storageService.getString('$_keyBoostedHabitsPrefix$dateKey') ?? '';
+    return raw.split(',').where((id) => id.isNotEmpty).toSet();
+  }
+
   // Toggle Centang Selesai Habit
   void toggleHabit(String id, {bool is2xBooster = false}) async {
     final index = _habits.indexWhere((h) => h.id == id);
@@ -419,7 +431,16 @@ class HabitProvider extends ChangeNotifier {
 
       final todayStr = StreakHelper.formatDate(DateTime.now());
 
-      final pointsToAward = is2xBooster ? current.points * 2 : current.points;
+      // Booster 2x XP (Ramuan Bintang dari toko maskot). Habit yang selesai saat
+      // booster aktif dicatat, agar saat dibatalkan poin yang ditarik sama besar.
+      final boostedIds = _boostedHabitIds(todayStr);
+      final bool doublePoints = newStatus
+          ? (is2xBooster || isPointBoosterActive)
+          : boostedIds.remove(current.id);
+      if (newStatus && doublePoints) boostedIds.add(current.id);
+      _storageService.setString('$_keyBoostedHabitsPrefix$todayStr', boostedIds.join(','));
+
+      final pointsToAward = doublePoints ? current.points * 2 : current.points;
       if (newStatus) {
         _userPoints += pointsToAward;
       } else {
@@ -553,7 +574,7 @@ class HabitProvider extends ChangeNotifier {
       }).toList();
       await prefs.setString(_keyCustomHabits, jsonEncode(customList));
 
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -606,8 +627,17 @@ class HabitProvider extends ChangeNotifier {
     try {
       final dzikirPagiDone = _habits.any((h) => (h.id == 'dzikir_pagi' || h.title.toLowerCase().contains('dzikir pagi')) && h.isCompleted);
       final dzikirPetangDone = _habits.any((h) => (h.id == 'dzikir_petang' || h.title.toLowerCase().contains('dzikir petang')) && h.isCompleted);
-      final quranDone = _habits.any((h) => (h.id == 'tilawah' || h.title.toLowerCase().contains('qur')) && h.isCompleted);
-      final doaDone = _habits.any((h) => h.title.toLowerCase().contains('doa') && h.isCompleted);
+      // Habit baca bawaan ber-ID 'target_baca' (judul "Target Baca"), jadi cek juga
+      // grup kategorinya dan aktivitas baca Al-Qur'an yang tercatat hari ini.
+      final quranDone = _todayCategoriesStatus['Al-Qur\'an'] == true ||
+          _habits.any((h) =>
+              h.isCompleted &&
+              (h.id == 'target_baca' ||
+                  h.id == 'tilawah' ||
+                  h.title.toLowerCase().contains('qur') ||
+                  h.categoryGroup.toLowerCase().contains('qur')));
+      final doaDone = _todayCategoriesStatus['Doa'] == true ||
+          _habits.any((h) => h.title.toLowerCase().contains('doa') && h.isCompleted);
 
       SmartNotificationService().syncSmartHabitReminders(
         habits: _habits,
@@ -629,11 +659,53 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Alias ID yang dikirim fitur lain (Sholat, Khatam, Dzikir) ke ID habit bawaan.
+  static const Map<String, String> _featureHabitAliases = {
+    'quran': 'target_baca',
+    'tilawah': 'target_baca',
+    'magrib': 'maghrib',
+    'shubuh': 'subuh',
+    'zuhur': 'dzuhur',
+    'asar': 'ashar',
+    'isha': 'isya',
+  };
+
+  /// Slot waktu habit ('pagi' | 'siang' | 'sore' | 'malam') untuk jam tertentu.
+  static String _timeSlotForHour(int hour) {
+    if (hour >= 4 && hour < 11) return 'pagi';
+    if (hour >= 11 && hour < 15) return 'siang';
+    if (hour >= 15 && hour < 18) return 'sore';
+    return 'malam';
+  }
+
+  /// Mencari index habit yang mewakili sebuah fitur.
+  /// 'dzikir' tidak punya satu ID tetap, jadi dipilih habit grup Dzikir yang
+  /// slot waktunya sesuai jam sekarang, lalu habit Dzikir lain yang belum selesai.
+  int _resolveFeatureHabitIndex(String habitId, bool completed) {
+    final rawId = habitId.toLowerCase();
+    final targetId = _featureHabitAliases[rawId] ?? rawId;
+
+    final exact = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
+    if (exact != -1 || targetId != 'dzikir') return exact;
+
+    final dzikirIndexes = <int>[
+      for (int i = 0; i < _habits.length; i++)
+        if (_habits[i].categoryGroup.toLowerCase() == 'dzikir') i,
+    ];
+    if (dzikirIndexes.isEmpty) return -1;
+
+    final slot = _timeSlotForHour(DateTime.now().hour);
+    for (final i in dzikirIndexes) {
+      if (_habits[i].timeSlot == slot && _habits[i].isCompleted != completed) return i;
+    }
+    for (final i in dzikirIndexes) {
+      if (_habits[i].isCompleted != completed) return i;
+    }
+    return -1;
+  }
+
   void markFeatureHabitCompleted(String habitId, {bool completed = true}) {
-    String targetId = habitId.toLowerCase();
-    if (targetId == 'quran') targetId = 'target_baca';
-    if (targetId == 'maghrib') targetId = 'magrib';
-    final index = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
+    final index = _resolveFeatureHabitIndex(habitId, completed);
     if (index != -1 && _habits[index].isCompleted != completed) {
       toggleHabit(_habits[index].id);
     }
@@ -712,7 +784,8 @@ class HabitProvider extends ChangeNotifier {
   }
 
   void _loadState() async {
-    _userPoints = _storageService.getUserPoints() > 0 ? _storageService.getUserPoints() : 10;
+    // Saldo 0 adalah saldo sah (mis. habis dibelanjakan di toko), jangan diganti.
+    _userPoints = _storageService.getUserPoints();
     _userLevel = _storageService.getUserLevel();
     _userName = _storageService.getUserName();
     _selectedAIId = _storageService.getSelectedAIId();
@@ -742,14 +815,14 @@ class HabitProvider extends ChangeNotifier {
       }
     } catch (_) {}
 
-    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr);
-    if (completedToday.isNotEmpty) {
-      for (int i = 0; i < _habits.length; i++) {
-        final h = _habits[i];
-        final done = completedToday.contains(h.id);
-        if (done) {
-          _habits[i] = h.copyWith(isCompleted: true, recordedTime: h.recordedTime ?? '05:10 AM');
-        }
+    // Status selesai hari ini selalu diambil dari penyimpanan, termasuk yang
+    // belum selesai, agar data hari sebelumnya / hasil restore tidak terbawa.
+    final completedToday = _storageService.getDailyCompletedHabitIds(todayStr).toSet();
+    for (int i = 0; i < _habits.length; i++) {
+      final h = _habits[i];
+      final done = completedToday.contains(h.id);
+      if (h.isCompleted != done) {
+        _habits[i] = h.copyWith(isCompleted: done);
       }
     }
 

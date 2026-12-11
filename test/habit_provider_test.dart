@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:muslim_habit/services/storage_service.dart';
+import 'package:muslim_habit/providers/habit_provider.dart';
+
+import 'helpers/fake_platforms.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('HabitProvider', () {
+    late StorageService storageService;
+
+    setUp(() async {
+      setUpFakePlatforms();
+      SharedPreferences.setMockInitialValues({});
+      storageService = await StorageService.init();
+    });
+
+    test('tidak ada habit yang sudah selesai pada pemasangan baru', () {
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.allHabits.where((h) => h.isCompleted), isEmpty);
+    });
+
+    test('Booster 2x XP aktif menggandakan poin, dan membatalkan menarik poin yang sama', () async {
+      final expires = DateTime.now().add(const Duration(hours: 24));
+      await storageService.setBoosterExpiresAt(expires.millisecondsSinceEpoch);
+
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.isPointBoosterActive, isTrue);
+      final initialPoints = habitProvider.userPoints;
+      final ashar = habitProvider.allHabits.firstWhere((h) => h.id == 'ashar');
+
+      habitProvider.toggleHabit('ashar');
+      expect(habitProvider.userPoints, initialPoints + ashar.points * 2);
+
+      // Booster habis sebelum habit dibatalkan: poin ganda tetap ditarik penuh.
+      await storageService.setBoosterExpiresAt(null);
+      habitProvider.toggleHabit('ashar');
+      expect(habitProvider.userPoints, initialPoints);
+    });
+
+    test('Tanpa booster, poin habit tidak digandakan', () {
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.isPointBoosterActive, isFalse);
+      final initialPoints = habitProvider.userPoints;
+      final dzuhur = habitProvider.allHabits.firstWhere((h) => h.id == 'dzuhur');
+
+      habitProvider.toggleHabit('dzuhur');
+      expect(habitProvider.userPoints, initialPoints + dzuhur.points);
+    });
+
+    test('Mencatat sholat Maghrib dari fitur Sholat mencentang habit maghrib', () {
+      final habitProvider = HabitProvider(storageService);
+
+      habitProvider.markFeatureHabitCompleted('maghrib');
+      expect(habitProvider.allHabits.firstWhere((h) => h.id == 'maghrib').isCompleted, isTrue);
+    });
+
+    test('Saldo bintang 0 tetap 0 setelah aplikasi dibuka ulang', () async {
+      await storageService.setUserPoints(0);
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.userPoints, 0);
+    });
+  });
+}

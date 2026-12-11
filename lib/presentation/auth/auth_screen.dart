@@ -30,13 +30,13 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   late bool _isRegister;
-  final _nameController = TextEditingController(text: 'Ahmad Husain');
-  final _emailController = TextEditingController(text: 'ahmadhusain@gmail.com');
-  final _dobController = TextEditingController(text: '18/03/2006');
-  final _phoneController = TextEditingController(text: '81312345534');
-  final _passwordController = TextEditingController(text: '12345678');
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _dobController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
 
-  String _completePhoneNumber = '+6281312345534';
+  String _completePhoneNumber = '';
   bool _isPhoneValid = true;
 
   bool _obscurePassword = true;
@@ -832,6 +832,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _buildInputField(
         label: 'Nama Lengkap',
         controller: _nameController,
+        hintText: 'Nama lengkap Anda',
       ),
       const SizedBox(height: 14),
 
@@ -840,6 +841,7 @@ class _AuthScreenState extends State<AuthScreen> {
         label: 'Email',
         controller: _emailController,
         keyboardType: TextInputType.emailAddress,
+        hintText: 'nama@email.com',
       ),
       const SizedBox(height: 14),
 
@@ -847,6 +849,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _buildInputField(
         label: 'Tanggal Lahir',
         controller: _dobController,
+        hintText: 'DD/MM/YYYY',
         readOnly: true,
         onTap: _pickDate,
         suffixIcon: const Icon(
@@ -865,6 +868,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _buildInputField(
         label: 'Password',
         controller: _passwordController,
+        hintText: 'Minimal 6 karakter',
         obscureText: _obscurePassword,
         suffixIcon: IconButton(
           icon: Icon(
@@ -885,6 +889,7 @@ class _AuthScreenState extends State<AuthScreen> {
         label: 'Email',
         controller: _emailController,
         keyboardType: TextInputType.emailAddress,
+        hintText: 'nama@email.com',
       ),
       const SizedBox(height: 16),
 
@@ -892,6 +897,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _buildInputField(
         label: 'Password',
         controller: _passwordController,
+        hintText: 'Minimal 6 karakter',
         obscureText: _obscurePassword,
         suffixIcon: IconButton(
           icon: Icon(
@@ -966,6 +972,7 @@ class _AuthScreenState extends State<AuthScreen> {
     bool readOnly = false,
     VoidCallback? onTap,
     Widget? suffixIcon,
+    String? hintText,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1004,6 +1011,12 @@ class _AuthScreenState extends State<AuthScreen> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
               border: InputBorder.none,
               suffixIcon: suffixIcon,
+              hintText: hintText,
+              hintStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: const Color(0xFFB0B8A5),
+              ),
             ),
           ),
         ),
@@ -1083,10 +1096,15 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ),
-            decoration: const InputDecoration(
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
               border: InputBorder.none,
               hintText: '812-3456-7890',
+              hintStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: const Color(0xFFB0B8A5),
+              ),
             ),
             onChanged: (phone) {
               _completePhoneNumber = phone.completeNumber;

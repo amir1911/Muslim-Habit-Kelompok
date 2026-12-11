@@ -8,6 +8,8 @@ import 'package:muslim_habit/providers/khatam_provider.dart';
 import 'package:muslim_habit/providers/habit_provider.dart';
 import 'package:muslim_habit/providers/prayer_time_provider.dart';
 
+import 'helpers/fake_platforms.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -19,6 +21,7 @@ void main() {
     late KhatamProvider khatamProvider;
 
     setUp(() async {
+      setUpFakePlatforms();
       SharedPreferences.setMockInitialValues({});
       storageService = await StorageService.init();
       khatamService = KhatamService();
@@ -128,8 +131,8 @@ void main() {
       final planAfter = khatamProvider.activePlan!;
       expect(planAfter.readAyahKeys.contains('1:1'), true);
 
-      // Habit tilawah harus otomatis tercentang
-      final tilawahHabit = habitProvider.habits.firstWhere((h) => h.id == 'tilawah');
+      // Habit tilawah (habit bawaan 'target_baca') harus otomatis tercentang
+      final tilawahHabit = habitProvider.habits.firstWhere((h) => h.id == 'target_baca');
       expect(tilawahHabit.isCompleted, true);
     });
 
