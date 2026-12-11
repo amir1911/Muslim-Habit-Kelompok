@@ -784,7 +784,8 @@ class HabitProvider extends ChangeNotifier {
   }
 
   void _loadState() async {
-    _userPoints = _storageService.getUserPoints() > 0 ? _storageService.getUserPoints() : 10;
+    // Saldo 0 adalah saldo sah (mis. habis dibelanjakan di toko), jangan diganti.
+    _userPoints = _storageService.getUserPoints();
     _userLevel = _storageService.getUserLevel();
     _userName = _storageService.getUserName();
     _selectedAIId = _storageService.getSelectedAIId();

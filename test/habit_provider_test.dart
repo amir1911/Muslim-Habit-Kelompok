@@ -56,5 +56,11 @@ void main() {
       habitProvider.markFeatureHabitCompleted('maghrib');
       expect(habitProvider.allHabits.firstWhere((h) => h.id == 'maghrib').isCompleted, isTrue);
     });
+
+    test('Saldo bintang 0 tetap 0 setelah aplikasi dibuka ulang', () async {
+      await storageService.setUserPoints(0);
+      final habitProvider = HabitProvider(storageService);
+      expect(habitProvider.userPoints, 0);
+    });
   });
 }
