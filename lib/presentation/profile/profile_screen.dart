@@ -19,6 +19,7 @@ import '../../features/ai_companion/screens/companion_settings_screen.dart';
 import '../../services/smart_notification_service.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
+import 'backup_sync_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -106,6 +107,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const CompanionSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1, indent: 56, color: Color(0xFFF0F2EB)),
+              _buildMenuItem(
+                icon: Icons.cloud_sync_rounded,
+                title: 'Backup & Sinkronisasi',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const BackupSyncScreen(),
                     ),
                   );
                 },
