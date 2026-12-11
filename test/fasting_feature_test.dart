@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:muslimhabit/core/utils/hijri_helper.dart';
-import 'package:muslimhabit/models/fasting_plan.dart';
+import 'package:muslim_habit/core/utils/hijri_helper.dart';
+import 'package:muslim_habit/models/fasting_plan.dart';
 
 void main() {
   group('HijriHelper Tests', () {
@@ -8,9 +8,9 @@ void main() {
       final date = DateTime(2026, 4, 15);
       final hijri = HijriHelper.fromGregorian(date);
 
-      expect(hijri.hYear, greaterThan(1440));
-      expect(hijri.hMonth, inInclusiveRange(1, 12));
-      expect(hijri.hDay, inInclusiveRange(1, 30));
+      expect(hijri.year, greaterThan(1440));
+      expect(hijri.month, inInclusiveRange(1, 12));
+      expect(hijri.day, inInclusiveRange(1, 30));
       expect(hijri.monthName.isNotEmpty, isTrue);
     });
 
@@ -29,15 +29,11 @@ void main() {
       }
     });
 
-    test('HijriHelper.calculateDaudDates alternates every 2 days', () {
+    test('HijriHelper.getDaudFastingDays alternates every 2 days', () {
       final start = DateTime(2026, 4, 1);
-      final daudDates = HijriHelper.calculateDaudDates(
-        startDate: start,
-        year: 2026,
-        month: 4,
-      );
+      final daudDates = HijriHelper.getDaudFastingDays(start, 10);
 
-      expect(daudDates.isNotEmpty, isTrue);
+      expect(daudDates.length, equals(10));
       expect(daudDates.first, equals(start));
 
       for (int i = 0; i < daudDates.length - 1; i++) {
@@ -48,8 +44,8 @@ void main() {
 
     test('HijriHelper format hijri date in Indonesian', () {
       final date = DateTime(2026, 4, 20); // Monday
-      final formatted = HijriHelper.formatHijriFull(date);
-      expect(formatted.contains('H'), isTrue);
+      final formatted = HijriHelper.fromGregorian(date).toFormattedString();
+      expect(formatted.endsWith(' H'), isTrue);
     });
   });
 
@@ -95,18 +91,18 @@ void main() {
 
     test('FastingAlarmConfig default values and JSON roundtrip', () {
       const config = FastingAlarmConfig();
-      expect(config.sahurEnabled, isTrue);
-      expect(config.iftarEnabled, isTrue);
+      expect(config.sahurAlarmEnabled, isTrue);
+      expect(config.iftarAlarmEnabled, isTrue);
       expect(config.sahurHour, equals(3));
       expect(config.sahurMinute, equals(30));
-      expect(config.snoozeMinutes, equals(5));
+      expect(config.snoozeDurationMinutes, equals(5));
 
       final json = config.toJson();
       final restored = FastingAlarmConfig.fromJson(json);
 
       expect(restored.sahurTimeFormatted, equals('03:30'));
-      expect(restored.iftarEnabled, isTrue);
-      expect(restored.ringtoneSahur, equals('Adzan Makkah'));
+      expect(restored.iftarAlarmEnabled, isTrue);
+      expect(restored.sahurRingtone, equals('Adzan Makkah'));
     });
   });
 }
