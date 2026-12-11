@@ -269,7 +269,6 @@ class _DoaCategoryDetailScreenState extends State<DoaCategoryDetailScreen> {
                   index: idx + 1,
                   doa: doa,
                   onTap: () {
-                    doaProvider.markAsRead(doa.id);
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => DoaDetailScreen(doa: doa)),
@@ -359,7 +358,6 @@ class _DoaCategoryDetailScreenState extends State<DoaCategoryDetailScreen> {
               // "Baca" Button
               ElevatedButton(
                 onPressed: () {
-                  provider.markAsRead(featured.id);
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => DoaDetailScreen(doa: featured)),

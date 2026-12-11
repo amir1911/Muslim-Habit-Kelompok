@@ -686,19 +686,20 @@ class HabitProvider extends ChangeNotifier {
     final targetId = _featureHabitAliases[rawId] ?? rawId;
 
     final exact = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
-    if (exact != -1 || targetId != 'dzikir') return exact;
+    if (exact != -1 || (targetId != 'dzikir' && targetId != 'doa')) return exact;
 
-    final dzikirIndexes = <int>[
+    // 'dzikir' & 'doa' mewakili satu grup habit: pilih yang sesuai waktu sekarang.
+    final groupIndexes = <int>[
       for (int i = 0; i < _habits.length; i++)
-        if (_habits[i].categoryGroup.toLowerCase() == 'dzikir') i,
+        if (_habits[i].categoryGroup.toLowerCase() == targetId) i,
     ];
-    if (dzikirIndexes.isEmpty) return -1;
+    if (groupIndexes.isEmpty) return -1;
 
     final slot = _timeSlotForHour(DateTime.now().hour);
-    for (final i in dzikirIndexes) {
+    for (final i in groupIndexes) {
       if (_habits[i].timeSlot == slot && _habits[i].isCompleted != completed) return i;
     }
-    for (final i in dzikirIndexes) {
+    for (final i in groupIndexes) {
       if (_habits[i].isCompleted != completed) return i;
     }
     return -1;

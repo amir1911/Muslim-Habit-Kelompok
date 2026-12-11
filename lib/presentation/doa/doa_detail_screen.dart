@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/doa_item.dart';
 import '../../providers/doa_provider.dart';
+import '../../providers/habit_provider.dart';
 import '../../core/widgets/custom_back_button.dart';
 
 class DoaDetailScreen extends StatefulWidget {
@@ -17,16 +18,6 @@ class DoaDetailScreen extends StatefulWidget {
 }
 
 class _DoaDetailScreenState extends State<DoaDetailScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<DoaProvider>().markAsRead(widget.doa.id);
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final doa = widget.doa;
@@ -379,6 +370,7 @@ class _DoaDetailScreenState extends State<DoaDetailScreen> {
               child: ElevatedButton.icon(
                 onPressed: () {
                   doaProvider.markAsRead(doa.id);
+                  context.read<HabitProvider>().markFeatureHabitCompleted('doa');
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(

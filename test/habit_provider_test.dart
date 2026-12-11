@@ -78,5 +78,18 @@ void main() {
       expect(status['Shalat'], isTrue);
       expect(status['Dzikir'], isFalse);
     });
+
+    test('Membaca doa dan ayat dari fiturnya mencentang habit Doa dan Target Baca', () {
+      final habitProvider = HabitProvider(storageService);
+
+      habitProvider.markFeatureHabitCompleted('doa');
+      habitProvider.markFeatureHabitCompleted('quran');
+
+      final doaDone = habitProvider.allHabits
+          .where((h) => h.categoryGroup == 'Doa' && h.isCompleted)
+          .length;
+      expect(doaDone, 1);
+      expect(habitProvider.allHabits.firstWhere((h) => h.id == 'target_baca').isCompleted, isTrue);
+    });
   });
 }
