@@ -303,14 +303,22 @@ class _DzikirTasbihScreenState extends State<DzikirTasbihScreen>
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final counterSize = constraints.maxHeight < 680 ? 210.0 : 235.0;
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 14),
 
-            // ── TARGET PILLS (33, 99, 100, Kustom) ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
+                      // ── TARGET PILLS (33, 99, 100, Kustom) ──
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
                 children: [
                   _buildTargetPill(33, target == 33, () => provider.setTarget(33)),
                   const SizedBox(width: 8),
@@ -399,7 +407,7 @@ class _DzikirTasbihScreenState extends State<DzikirTasbihScreen>
               ),
             ),
 
-            const Spacer(),
+            const SizedBox(height: 16),
 
             // ── INTERACTIVE CIRCULAR COUNTER ──
             ScaleTransition(
@@ -412,8 +420,8 @@ class _DzikirTasbihScreenState extends State<DzikirTasbihScreen>
                   });
                 },
                 child: Container(
-                  width: 250,
-                  height: 250,
+                  width: counterSize,
+                  height: counterSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF7DAD50).withValues(alpha: 0.35),
@@ -506,7 +514,7 @@ class _DzikirTasbihScreenState extends State<DzikirTasbihScreen>
               ),
             ),
 
-            const Spacer(),
+            const SizedBox(height: 20),
 
             // ── 3 ACTION BUTTONS (RESET, SUARA, GETARAN DENGAN INDIKATOR VISUAL JELAS) ──
             Padding(
@@ -636,11 +644,17 @@ class _DzikirTasbihScreenState extends State<DzikirTasbihScreen>
                 ),
               ),
             ),
-          ],
-        ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
-    );
-  }
+    ),
+  );
+}
 
   Widget _buildTargetPill(int value, bool isSelected, VoidCallback onTap) {
     return Expanded(

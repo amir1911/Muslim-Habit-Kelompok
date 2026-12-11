@@ -208,9 +208,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       scrolledUnderElevation: 0,
       centerTitle: false,
       leadingWidth: 56,
-      leading: const Padding(
-        padding: EdgeInsets.only(left: 10),
-        child: CustomBackButton(isLightBackground: true),
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 10),
+        child: CustomBackButton(
+          isLightBackground: true,
+          onTap: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              final popped = MainNavigationShell.popTabOrPrevious(context);
+              if (!popped) {
+                MainNavigationShell.switchToTab(context, 0);
+              }
+            }
+          },
+        ),
       ),
       titleSpacing: 10,
       title: Text(
