@@ -101,24 +101,25 @@ void main() {
       // Set daily goal target ke 5 untuk pengujian integrasi
       await dzikirProvider.setDailyGoalTarget(5);
 
-      final dzikirHabitBefore = habitProvider.habits.firstWhere((h) => h.id == 'dzikir');
-      expect(dzikirHabitBefore.isCompleted, false);
+      bool anyDzikirHabitDone() => habitProvider.habits
+          .where((h) => h.categoryGroup == 'Dzikir')
+          .any((h) => h.isCompleted);
+
+      expect(anyDzikirHabitDone(), false);
 
       // Increment 4 kali (belum mencapai 5)
       for (int i = 0; i < 4; i++) {
         dzikirProvider.incrementCount();
       }
       expect(dzikirProvider.todayTotalCount, 4);
-      final dzikirHabitMid = habitProvider.habits.firstWhere((h) => h.id == 'dzikir');
-      expect(dzikirHabitMid.isCompleted, false);
+      expect(anyDzikirHabitDone(), false);
 
       // Increment ke-5 (mencapai target 5)
       dzikirProvider.incrementCount();
       expect(dzikirProvider.todayTotalCount, 5);
 
       // Habit dzikir harus otomatis menjadi completed!
-      final dzikirHabitAfter = habitProvider.habits.firstWhere((h) => h.id == 'dzikir');
-      expect(dzikirHabitAfter.isCompleted, true);
+      expect(anyDzikirHabitDone(), true);
     });
   });
 }

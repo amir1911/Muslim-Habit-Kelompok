@@ -628,11 +628,53 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Alias ID yang dikirim fitur lain (Sholat, Khatam, Dzikir) ke ID habit bawaan.
+  static const Map<String, String> _featureHabitAliases = {
+    'quran': 'target_baca',
+    'tilawah': 'target_baca',
+    'magrib': 'maghrib',
+    'shubuh': 'subuh',
+    'zuhur': 'dzuhur',
+    'asar': 'ashar',
+    'isha': 'isya',
+  };
+
+  /// Slot waktu habit ('pagi' | 'siang' | 'sore' | 'malam') untuk jam tertentu.
+  static String _timeSlotForHour(int hour) {
+    if (hour >= 4 && hour < 11) return 'pagi';
+    if (hour >= 11 && hour < 15) return 'siang';
+    if (hour >= 15 && hour < 18) return 'sore';
+    return 'malam';
+  }
+
+  /// Mencari index habit yang mewakili sebuah fitur.
+  /// 'dzikir' tidak punya satu ID tetap, jadi dipilih habit grup Dzikir yang
+  /// slot waktunya sesuai jam sekarang, lalu habit Dzikir lain yang belum selesai.
+  int _resolveFeatureHabitIndex(String habitId, bool completed) {
+    final rawId = habitId.toLowerCase();
+    final targetId = _featureHabitAliases[rawId] ?? rawId;
+
+    final exact = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
+    if (exact != -1 || targetId != 'dzikir') return exact;
+
+    final dzikirIndexes = <int>[
+      for (int i = 0; i < _habits.length; i++)
+        if (_habits[i].categoryGroup.toLowerCase() == 'dzikir') i,
+    ];
+    if (dzikirIndexes.isEmpty) return -1;
+
+    final slot = _timeSlotForHour(DateTime.now().hour);
+    for (final i in dzikirIndexes) {
+      if (_habits[i].timeSlot == slot && _habits[i].isCompleted != completed) return i;
+    }
+    for (final i in dzikirIndexes) {
+      if (_habits[i].isCompleted != completed) return i;
+    }
+    return -1;
+  }
+
   void markFeatureHabitCompleted(String habitId, {bool completed = true}) {
-    String targetId = habitId.toLowerCase();
-    if (targetId == 'quran') targetId = 'target_baca';
-    if (targetId == 'maghrib') targetId = 'magrib';
-    final index = _habits.indexWhere((h) => h.id.toLowerCase() == targetId);
+    final index = _resolveFeatureHabitIndex(habitId, completed);
     if (index != -1 && _habits[index].isCompleted != completed) {
       toggleHabit(_habits[index].id);
     }
