@@ -5,6 +5,8 @@ import 'package:muslim_habit/services/dzikir_service.dart';
 import 'package:muslim_habit/providers/dzikir_provider.dart';
 import 'package:muslim_habit/providers/habit_provider.dart';
 
+import 'helpers/fake_platforms.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -15,6 +17,7 @@ void main() {
     late DzikirProvider dzikirProvider;
 
     setUp(() async {
+      setUpFakePlatforms();
       SharedPreferences.setMockInitialValues({});
       storageService = await StorageService.init();
       dzikirService = DzikirService();
