@@ -2,11 +2,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../../services/storage_service.dart';
 import '../../../providers/habit_provider.dart';
 import '../models/costume_model.dart';
 import '../models/shop_item_model.dart';
+import '../../../core/utils/firebase_guard.dart';
 
 class MascotProvider extends ChangeNotifier {
   final StorageService _storageService;
@@ -251,7 +251,7 @@ class MascotProvider extends ChangeNotifier {
   // =========================================================================
 
   Future<void> _syncMascotToCloud() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = FirebaseGuard.currentUser?.uid;
     if (uid == null) return;
     try {
       await FirebaseFirestore.instance
@@ -272,7 +272,7 @@ class MascotProvider extends ChangeNotifier {
   }
 
   Future<void> _syncMascotFromCloud() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = FirebaseGuard.currentUser?.uid;
     if (uid == null) return;
     try {
       final doc = await FirebaseFirestore.instance

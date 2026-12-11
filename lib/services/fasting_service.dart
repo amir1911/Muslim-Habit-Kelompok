@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/fasting_plan.dart';
 import 'backup_service.dart';
 import 'storage_service.dart';
+import '../core/utils/firebase_guard.dart';
 
 class FastingService {
   static const String _keyFastingPlans = 'muslim_habit_fasting_plans';
@@ -45,7 +45,7 @@ class FastingService {
 
     // Sinkronisasi otomatis ke Cloud Firestore jika user telah login
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user != null) {
         await FirebaseFirestore.instance
             .collection('users')
@@ -65,7 +65,7 @@ class FastingService {
   /// Sinkronisasi rencana puasa dari Cloud Firestore
   Future<void> syncFromCloud() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = FirebaseGuard.currentUser;
       if (user == null) return;
 
       final doc = await FirebaseFirestore.instance

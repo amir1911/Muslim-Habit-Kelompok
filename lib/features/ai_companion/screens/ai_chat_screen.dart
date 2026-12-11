@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../providers/habit_provider.dart';
 import '../../../providers/prayer_time_provider.dart';
@@ -10,6 +9,7 @@ import '../widgets/chat_bubble_widget.dart';
 import '../widgets/typing_indicator.dart';
 import '../widgets/voice_mic_button.dart';
 import '../../../models/ai_assistant_model.dart';
+import '../../../core/utils/firebase_guard.dart';
 
 class AIChatScreen extends StatefulWidget {
   const AIChatScreen({super.key});
@@ -37,7 +37,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
     final habitProvider = context.read<HabitProvider>();
     final aiChatProvider = context.read<AIChatProvider>();
     final companion = habitProvider.currentAssistant;
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+    final userId = FirebaseGuard.currentUser?.uid ?? 'guest';
 
     aiChatProvider.initializeChat(
       userId: userId,
