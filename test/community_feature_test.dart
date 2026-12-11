@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:muslimhabit/models/community/user_profile_model.dart';
-import 'package:muslimhabit/models/community/community_model.dart';
-import 'package:muslimhabit/models/community/community_post_model.dart';
-import 'package:muslimhabit/models/community/chat_message_model.dart';
-import 'package:muslimhabit/models/community/community_notification_model.dart';
+import 'package:muslim_habit/models/community/user_profile_model.dart';
+import 'package:muslim_habit/models/community/community_model.dart';
+import 'package:muslim_habit/models/community/community_post_model.dart';
+import 'package:muslim_habit/models/community/chat_message_model.dart';
+import 'package:muslim_habit/models/community/community_notification_model.dart';
 
 void main() {
   group('Community Feature Model Tests', () {
