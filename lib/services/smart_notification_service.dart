@@ -117,6 +117,9 @@ class SmartNotificationService extends ChangeNotifier {
   static const String channelProgress = 'muslim_habit_progress_channel_v2';
 
   // Base IDs
+  /// AdzanService yang memutar adzan; layanan ini tidak menjadwalkan adzan lagi.
+  static const bool _adzanHandledByAdzanService = true;
+
   static const int idAdzanSubuh = 1001;
   static const int idAdzanDzuhur = 1002;
   static const int idAdzanAshar = 1003;
@@ -481,7 +484,8 @@ class SmartNotificationService extends ChangeNotifier {
             body: "Waktu Maghrib telah tiba. Selamat menunaikan ibadah berbuka puasa ${todayPlan.type.displayName}.",
             targetTime: maghribTime,
             payload: const SmartNotificationPayload(target: 'puasa'),
-            channelId: channelAdzanRegular,
+            // Kanal tanpa suara adzan: adzan Maghrib sudah dari AdzanService.
+            channelId: channelSmartReminders,
           );
         }
       }
@@ -544,6 +548,16 @@ class SmartNotificationService extends ChangeNotifier {
       {'key': 'maghrib', 'name': 'Maghrib', 'time': schedule.maghrib, 'id': idAdzanMaghrib, 'channel': channelAdzanRegular},
       {'key': 'isya', 'name': 'Isya', 'time': schedule.isya, 'id': idAdzanIsya, 'channel': channelAdzanRegular},
     ];
+
+    // Adzan pada waktu salat sudah dijadwalkan oleh AdzanService (alarm native
+    // dengan audio penuh). Notifikasi bersuara adzan di sini membuat adzan
+    // terdengar dua kali, jadi cukup batalkan sisa jadwal lamanya.
+    if (_adzanHandledByAdzanService) {
+      for (final prayer in prayers) {
+        await cancelNotification(prayer['id'] as int);
+      }
+      return;
+    }
 
     for (final prayer in prayers) {
       final key = prayer['key'] as String;

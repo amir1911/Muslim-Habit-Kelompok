@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../models/community/community_model.dart';
 import '../../models/community/community_post_model.dart';
+import '../../models/community/user_profile_model.dart';
 import '../../providers/community_provider.dart';
 import '../../core/widgets/custom_back_button.dart';
 
@@ -43,12 +44,17 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
 
     setState(() => _isPosting = true);
     final provider = context.read<CommunityProvider>();
-    await provider.createPost(
+    final error = await provider.createPost(
       communityId: widget.community.communityId,
       content: text,
     );
-    _postCtrl.clear();
+    if (!mounted) return;
     setState(() => _isPosting = false);
+    if (error != null) {
+      _showError(error);
+      return;
+    }
+    _postCtrl.clear();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -58,6 +64,12 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
         ),
       );
     }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: const Color(0xFFD32F2F)),
+    );
   }
 
   void _showCommentSheet(BuildContext context, CommunityPostModel post) {
@@ -184,12 +196,11 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
                           ),
                         ),
                         ElevatedButton(
-                          onPressed: () {
-                            if (isJoined) {
-                              provider.leaveCommunity(comm.communityId);
-                            } else {
-                              provider.joinCommunity(comm.communityId);
-                            }
+                          onPressed: () async {
+                            final error = isJoined
+                                ? await provider.leaveCommunity(comm.communityId)
+                                : await provider.joinCommunity(comm.communityId);
+                            if (error != null && context.mounted) _showError(error);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isJoined ? const Color(0xFFF1F5F9) : const Color(0xFF518427),
@@ -448,8 +459,12 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
           Row(
             children: [
               TextButton.icon(
-                onPressed: () {
-                  provider.toggleLikePost(communityId, post.postId);
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await provider.toggleLikePost(communityId, post.postId);
+                  if (error != null) {
+                    messenger.showSnackBar(SnackBar(content: Text(error)));
+                  }
                 },
                 icon: Icon(
                   isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
@@ -489,15 +504,45 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
   // TAB 2: ANGGOTA
   // ─────────────────────────────────────────────────────────────────────────────
   Widget _buildMembersTab(BuildContext context, CommunityModel comm) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildMemberTile('Admin Utama', 'Admin', Icons.verified_user_rounded, const Color(0xFF518427)),
-        _buildMemberTile('Maulana Adiatma', 'Moderator', Icons.shield_rounded, const Color(0xFF2563EB)),
-        _buildMemberTile('Fatimah Dwi Fitri', 'Anggota', Icons.person_rounded, const Color(0xFF64748B)),
-        _buildMemberTile('Alya Fahira', 'Anggota', Icons.person_rounded, const Color(0xFF64748B)),
-        _buildMemberTile('Ikhsan Nur Saputra', 'Anggota', Icons.person_rounded, const Color(0xFF64748B)),
-      ],
+    final provider = context.read<CommunityProvider>();
+    return FutureBuilder<List<UserProfileModel>>(
+      // Key berganti saat daftar anggota berubah, agar daftar dimuat ulang.
+      key: ValueKey(comm.memberIds.join(',')),
+      future: provider.getCommunityMembers(comm),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFF518427)));
+        }
+        final members = snapshot.data ?? const <UserProfileModel>[];
+        if (members.isEmpty) {
+          return Center(
+            child: Text(
+              'Belum ada anggota yang bisa ditampilkan.',
+              style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
+            ),
+          );
+        }
+        final myUid = provider.currentUser.userId;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final m in members)
+              m.userId == comm.adminId
+                  ? _buildMemberTile(
+                      m.userId == myUid ? '${m.displayName} (Anda)' : m.displayName,
+                      'Admin',
+                      Icons.verified_user_rounded,
+                      const Color(0xFF518427),
+                    )
+                  : _buildMemberTile(
+                      m.userId == myUid ? '${m.displayName} (Anda)' : m.displayName,
+                      'Anggota',
+                      Icons.person_rounded,
+                      const Color(0xFF64748B),
+                    ),
+          ],
+        );
+      },
     );
   }
 
@@ -736,11 +781,16 @@ class _CommentSheetState extends State<_CommentSheet> {
                 onPressed: () async {
                   final text = _commentCtrl.text.trim();
                   if (text.isEmpty) return;
-                  await provider.addComment(
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await provider.addComment(
                     communityId: widget.communityId,
                     postId: widget.post.postId,
                     content: text,
                   );
+                  if (error != null) {
+                    messenger.showSnackBar(SnackBar(content: Text(error)));
+                    return;
+                  }
                   _commentCtrl.clear();
                   setState(() {});
                 },

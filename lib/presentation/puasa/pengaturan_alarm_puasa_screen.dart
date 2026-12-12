@@ -65,19 +65,13 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
   }
 
   void _showRingtonePicker({required bool isSahur}) {
-    final options = isSahur
-        ? [
-            {'title': 'Adzan Makkah', 'desc': 'Kumandang adzan Makkah Al-Mukarramah'},
-            {'title': 'Adzan Madinah', 'desc': 'Lantunan merdu adzan Madinah Nabawi'},
-            {'title': 'Nada Lembut', 'desc': 'Melodi lembut & menenangkan untuk bangun'},
-            {'title': 'Bel Tradisional', 'desc': 'Dentang bel klasik sahur'},
-          ]
-        : [
-            {'title': 'Bedug & Adzan', 'desc': 'Kombinasi tabuhan bedug dan adzan Maghrib'},
-            {'title': 'Bedug Sahur', 'desc': 'Tabuhan bedug tradisional berirama'},
-            {'title': 'Adzan Maghrib', 'desc': 'Adzan penanda waktu berbuka puasa'},
-            {'title': 'Genta Islami', 'desc': 'Genta resonan khidmat penyejuk hati'},
-          ];
+    // Daftar & file suara diambil dari FastingAlarmService agar pratinjau
+    // selalu sama dengan suara alarm yang berbunyi.
+    final options = (isSahur
+            ? FastingAlarmService.sahurRingtones
+            : FastingAlarmService.iftarRingtones)
+        .map((r) => {'title': r.title, 'desc': r.description})
+        .toList();
 
     String? playingRingtone;
 

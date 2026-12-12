@@ -7,6 +7,8 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/country_picker_dialog.dart';
 import '../../providers/habit_provider.dart';
 import '../../services/auth_service.dart';
+import '../../services/backup_service.dart';
+import '../../core/utils/firebase_guard.dart';
 import '../../services/storage_service.dart';
 import '../shell/main_navigation_shell.dart';
 import '../splash/animated_splash_screen.dart';
@@ -173,7 +175,10 @@ class _AuthScreenState extends State<AuthScreen> {
           email: credential?.user?.email ?? email,
         );
         await storage.setUserPhoneNumber(_completePhoneNumber);
-        if (mounted) _navigateToOnboarding();
+        if (mounted) {
+          _showInfoSnackBar('Akun berhasil dibuat. Cek email Anda untuk verifikasi.');
+          _navigateToOnboarding();
+        }
       } else {
         final credential = await authService.signInWithEmailPassword(
           email: email,
@@ -212,6 +217,12 @@ class _AuthScreenState extends State<AuthScreen> {
     required String name,
     required String email,
   }) async {
+    // Data di perangkat disesuaikan dengan akun yang masuk: data akun lain
+    // dibersihkan dan data akun ini dipulihkan dari cloud.
+    final uid = FirebaseGuard.currentUid;
+    if (uid != null) {
+      await BackupService().prepareLocalDataForUser(uid);
+    }
     final displayName =
         name.trim().isNotEmpty
             ? name.trim()
@@ -642,12 +653,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         _buildHeader(),
                         const SizedBox(height: 24),
 
-                        // Satu klik dengan akun Google
-                        _buildGoogleSignInButton(),
-                        const SizedBox(height: 20),
-                        _buildOrDivider(_isRegister ? 'atau daftar dengan email' : 'atau masuk dengan email'),
-                        const SizedBox(height: 20),
-
                         // Form Fields
                         if (_isRegister) ..._buildSignUpFields() else ..._buildLoginFields(),
 
@@ -721,6 +726,12 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 26),
+
+                        // Atau lanjut dengan akun Google (sekali klik)
+                        _buildOrDivider(_isRegister ? 'Atau daftar dengan' : 'Atau masuk dengan'),
+                        const SizedBox(height: 20),
+                        Center(child: _buildGoogleSignInButton()),
                         const SizedBox(height: 16),
                       ],
                     ),
@@ -1088,49 +1099,82 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildGoogleSignInButton() {
-    return SizedBox(
-      height: 52,
-      child: OutlinedButton(
-        onPressed: _isLoading ? null : _handleGoogleSignIn,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFCBD5C0)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+    return Semantics(
+      button: true,
+      label: _isRegister ? 'Daftar dengan Google' : 'Masuk dengan Google',
+      child: InkWell(
+        onTap: _isLoading ? null : _handleGoogleSignIn,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFDADCE0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: const BoxDecoration(
-                color: Color(0xFF518427),
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                'G',
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              _isRegister ? 'Daftar dengan Google' : 'Masuk dengan Google',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF2E531C),
-              ),
-            ),
-          ],
+          alignment: Alignment.center,
+          child: const SizedBox(
+            width: 26,
+            height: 26,
+            child: CustomPaint(painter: _GoogleLogoPainter()),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Logo "G" Google empat warna, digambar langsung agar tidak perlu aset.
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  static const _blue = Color(0xFF4285F4);
+  static const _red = Color(0xFFEA4335);
+  static const _yellow = Color(0xFFFBBC05);
+  static const _green = Color(0xFF34A853);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.2;
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
+    Paint arc(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    const deg = 3.141592653589793 / 180;
+    // Sudut 0 = kanan, searah jarum jam.
+    canvas.drawArc(rect, -40 * deg, -100 * deg, false, arc(_red)); // atas
+    canvas.drawArc(rect, -140 * deg, -90 * deg, false, arc(_yellow)); // kiri
+    canvas.drawArc(rect, 130 * deg, -95 * deg, false, arc(_green)); // bawah
+    canvas.drawArc(rect, 35 * deg, -35 * deg, false, arc(_blue)); // kanan bawah
+
+    // Batang horizontal biru
+    final barPaint = Paint()..color = _blue;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        size.width * 0.5,
+        size.height * 0.5 - stroke / 2,
+        size.width - stroke / 2 + stroke / 2,
+        size.height * 0.5 + stroke / 2,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

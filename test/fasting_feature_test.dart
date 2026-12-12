@@ -102,7 +102,7 @@ void main() {
 
       expect(restored.sahurTimeFormatted, equals('03:30'));
       expect(restored.iftarAlarmEnabled, isTrue);
-      expect(restored.sahurRingtone, equals('Adzan Makkah'));
+      expect(restored.sahurRingtone, equals('Bedug Sahur'));
     });
   });
 }

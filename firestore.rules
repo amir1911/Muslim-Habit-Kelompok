@@ -1,14 +1,139 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Semua data hanya bisa diakses pemilik akun
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Field yang berubah pada update hanya yang ada di [keys].
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // Daftar (anggota / like) hanya berubah sebesar UID pengguna sendiri.
+    function onlySelfChangedIn(field) {
+      let before = resource.data[field].toSet();
+      let after = request.resource.data[field].toSet();
+      return after.difference(before).union(before.difference(after))
+          .hasOnly([request.auth.uid]);
+    }
+
+    // Semua data pribadi hanya bisa diakses pemilik akun
     match /users/{userId}/{document=**} {
       allow read, write:
         if request.auth != null
         && request.auth.uid == userId;
+    }
+
+    // ── PROFIL PUBLIK (nama & foto, untuk daftar anggota) ──
+    match /public_profiles/{userId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // ── PERMINTAAN PERTEMANAN (ID dokumen: pengirim_penerima) ──
+    // Status 'accepted' berarti keduanya berteman.
+    match /friend_requests/{requestId} {
+      allow read: if signedIn()
+        && (resource.data.fromId == request.auth.uid || resource.data.toId == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.fromId == request.auth.uid
+        && request.resource.data.toId != request.auth.uid
+        && requestId == request.auth.uid + '_' + request.resource.data.toId
+        && request.resource.data.status == 'pending';
+
+      // Hanya penerima yang bisa menerima permintaan.
+      allow update: if signedIn()
+        && resource.data.toId == request.auth.uid
+        && onlyChanges(['status', 'acceptedAt'])
+        && request.resource.data.status == 'accepted';
+
+      // Penerima menolak, atau salah satu pihak membatalkan / berhenti berteman.
+      allow delete: if signedIn()
+        && (resource.data.fromId == request.auth.uid || resource.data.toId == request.auth.uid);
+    }
+
+    // ── CHAT (ID: chat_<uidA>_<uidB>, hanya bisa diakses dua orang itu) ──
+    match /chats/{chatId} {
+      function isParticipant() {
+        return signedIn() && request.auth.uid in chatId.split('_');
+      }
+
+      allow read: if isParticipant();
+      allow create, update: if isParticipant()
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() == 2;
+
+      match /messages/{messageId} {
+        allow read: if isParticipant();
+        allow create: if isParticipant() && request.resource.data.senderId == request.auth.uid;
+        // Pesan tidak bisa diubah; pengirim boleh menghapus pesannya.
+        allow update: if false;
+        allow delete: if isParticipant() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ── NOTIFIKASI KOMUNITAS ──
+    match /community_notifications/{notificationId} {
+      allow read, delete: if signedIn() && resource.data.receiverId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.senderId == request.auth.uid;
+      // Penerima hanya boleh menandai sudah dibaca.
+      allow update: if signedIn()
+        && resource.data.receiverId == request.auth.uid
+        && onlyChanges(['isRead']);
+    }
+
+    // ── KOMUNITAS (dibaca semua pengguna yang masuk) ──
+    match /communities/{communityId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.memberCount == 1;
+
+      // Admin boleh mengubah komunitasnya. Pengguna lain hanya boleh
+      // bergabung / keluar (dirinya sendiri), dengan jumlah anggota yang cocok.
+      allow update: if signedIn() && (
+        resource.data.adminId == request.auth.uid
+        || (onlyChanges(['memberIds', 'memberCount'])
+            && onlySelfChangedIn('memberIds')
+            && request.resource.data.memberCount == request.resource.data.memberIds.size())
+      );
+
+      allow delete: if signedIn() && resource.data.adminId == request.auth.uid;
+    }
+
+    // ── POSTINGAN KOMUNITAS ──
+    match /community_posts/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.likes.size() == 0
+        && request.resource.data.commentCount == 0;
+
+      // Penulis boleh mengubah postingannya. Pengguna lain hanya boleh
+      // menyukai / batal menyukai, atau menambah 1 hitungan komentar.
+      allow update: if signedIn() && (
+        resource.data.userId == request.auth.uid
+        || (onlyChanges(['likes']) && onlySelfChangedIn('likes'))
+        || (onlyChanges(['commentCount'])
+            && request.resource.data.commentCount == resource.data.commentCount + 1)
+      );
+
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ── KOMENTAR POSTINGAN ──
+    match /community_comments/{commentId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
   }

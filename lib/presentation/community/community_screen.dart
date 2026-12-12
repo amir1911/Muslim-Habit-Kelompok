@@ -13,6 +13,7 @@ import 'detail_komunitas_screen.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
+import 'notifikasi_community_screen.dart';
 import '../../providers/habit_provider.dart';
 import '../shell/main_navigation_shell.dart';
 
@@ -127,7 +128,11 @@ class CommunityScreen extends StatelessWidget {
           ),
           const SizedBox(width: 6),
 
-          // 3. Icon Lonceng (Notifikasi Terpadu)
+          // 3. Aktivitas Komunitas (permintaan teman, komentar, anggota baru)
+          const _CommunityActivityButton(),
+          const SizedBox(width: 6),
+
+          // 4. Icon Lonceng (Notifikasi Terpadu)
           const NotificationBellButton(
             backgroundColor: Color(0xFF518427),
             size: 34,
@@ -837,6 +842,62 @@ class CommunityScreen extends StatelessWidget {
             style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol ke notifikasi komunitas, dengan jumlah yang belum dibaca.
+class _CommunityActivityButton extends StatelessWidget {
+  const _CommunityActivityButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.watch<CommunityProvider>().unreadNotificationCount;
+    return Tooltip(
+      message: 'Aktivitas Komunitas',
+      child: GestureDetector(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const NotifikasiCommunityScreen()),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: Color(0xFF518427),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.people_alt_rounded, size: 18, color: Colors.white),
+            ),
+            if (unread > 0)
+              Positioned(
+                right: -3,
+                top: -3,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  constraints: const BoxConstraints(minWidth: 17),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Text(
+                    unread > 9 ? '9+' : '$unread',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

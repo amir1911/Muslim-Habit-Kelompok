@@ -190,10 +190,13 @@ class PrayerTimeProvider extends ChangeNotifier {
         prayerName = prayerKey;
     }
 
+    // Alarm tambahan baru aktif setelah pengguna menyalakannya sendiri;
+    // adzan pada waktu salat diatur terpisah.
     return PrayerAlarmModel(
       prayerKey: prayerKey,
       name: prayerName,
       customTime: defaultScheduleTime,
+      isAlarmActive: false,
     );
   }
 

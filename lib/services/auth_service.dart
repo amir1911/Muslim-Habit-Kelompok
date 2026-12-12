@@ -47,6 +47,13 @@ class AuthService {
       if (displayName != null && displayName.isNotEmpty) {
         await userCredential.user?.updateDisplayName(displayName);
       }
+      // Kirim email verifikasi seperti aplikasi pada umumnya. Gagal kirim
+      // (mis. kuota) tidak membatalkan pendaftaran.
+      try {
+        await userCredential.user?.sendEmailVerification();
+      } catch (e) {
+        debugPrint('Gagal mengirim email verifikasi: $e');
+      }
       return userCredential;
     } on FirebaseAuthException {
       rethrow;
@@ -54,6 +61,17 @@ class AuthService {
       debugPrint('Error registerWithEmailPassword: $e');
       rethrow;
     }
+  }
+
+  /// Akun dibuat dengan email & kata sandi (bukan hanya Google).
+  bool get hasPasswordLogin =>
+      _auth.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false;
+
+  /// Simpan nama tampilan ke akun Firebase.
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null || name.trim().isEmpty) return;
+    await user.updateDisplayName(name.trim());
   }
 
   // ─── RESET PASSWORD ───
