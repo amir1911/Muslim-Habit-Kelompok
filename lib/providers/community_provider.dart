@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/community/user_profile_model.dart';
@@ -71,22 +72,32 @@ class CommunityProvider extends ChangeNotifier {
   }
 
   // ── Teman & Pertemanan ──
-  Future<void> acceptFriendRequest(UserProfileModel user) async {
-    await _service.acceptFriendRequest(user);
+  Future<String?> acceptFriendRequest(UserProfileModel user) async {
+    final error = await _runWrite(() => _service.acceptFriendRequest(user));
     await refreshAll();
+    return error;
   }
 
-  Future<void> rejectFriendRequest(String userId) async {
-    await _service.rejectFriendRequest(userId);
+  Future<String?> rejectFriendRequest(String userId) async {
+    final error = await _runWrite(() => _service.rejectFriendRequest(userId));
     await refreshAll();
+    return error;
   }
 
-  Future<void> addFriendFromRecommendation(UserProfileModel user) async {
-    await _service.addFriend(user);
-    _recommendedFriends.removeWhere((u) => u.userId == user.userId);
-    _friends = await _service.getFriends();
-    notifyListeners();
+  /// Kirim permintaan pertemanan (atau terima, bila orang itu sudah meminta).
+  Future<String?> addFriendFromRecommendation(UserProfileModel user) async {
+    final error = await _runWrite(() => _service.addFriend(user));
+    if (error == null) {
+      _recommendedFriends.removeWhere((u) => u.userId == user.userId);
+      _friends = await _service.getFriends();
+      _friendRequests = await _service.getFriendRequests();
+      notifyListeners();
+    }
+    return error;
   }
+
+  /// Cari pengguna Muslim Habit lain berdasarkan nama.
+  Future<List<UserProfileModel>> searchUsers(String query) => _service.searchUsers(query);
 
   List<UserProfileModel> searchFriends(String query) {
     if (query.trim().isEmpty) return _friends;
@@ -249,6 +260,36 @@ class CommunityProvider extends ChangeNotifier {
   }
 
   // ── Chat Realtime ──
+  StreamSubscription<List<ChatMessageModel>>? _chatSub;
+  String? _listeningChatId;
+
+  /// Dengarkan pesan baru secara realtime selama layar chat terbuka.
+  void listenToChat(String otherUserId) {
+    final chatId = _service.getChatId(otherUserId);
+    if (_listeningChatId == chatId) return;
+    _chatSub?.cancel();
+    _listeningChatId = chatId;
+    _chatSub = _service.watchMessages(chatId).listen(
+      (messages) {
+        _chatCache[chatId] = messages;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('[CommunityProvider] Chat stream error: $e'),
+    );
+  }
+
+  void stopListeningToChat() {
+    _chatSub?.cancel();
+    _chatSub = null;
+    _listeningChatId = null;
+  }
+
+  @override
+  void dispose() {
+    _chatSub?.cancel();
+    super.dispose();
+  }
+
   List<ChatMessageModel> getCachedMessages(String otherUserId) {
     final chatId = _service.getChatId(otherUserId);
     return _chatCache[chatId] ?? [];
@@ -262,23 +303,27 @@ class CommunityProvider extends ChangeNotifier {
     return messages;
   }
 
-  Future<void> sendMessage({
+  Future<String?> sendMessage({
     required String otherUserId,
     required String text,
     String imageUrl = '',
   }) async {
-    if (text.trim().isEmpty && imageUrl.isEmpty) return;
-    await _service.sendMessage(
-      otherUserId: otherUserId,
-      text: text.trim(),
-      imageUrl: imageUrl,
-    );
-    await loadMessages(otherUserId);
+    if (text.trim().isEmpty && imageUrl.isEmpty) return null;
+    final error = await _runWrite(() => _service.sendMessage(
+          otherUserId: otherUserId,
+          text: text.trim(),
+          imageUrl: imageUrl,
+        ));
+    // Saat layar chat terbuka, stream realtime sudah memperbarui pesan.
+    if (_listeningChatId != _service.getChatId(otherUserId)) {
+      await loadMessages(otherUserId);
+    }
+    return error;
   }
 
   // ── Notifikasi ──
   Future<void> markAllNotificationsRead() async {
-    await _service.markAllNotificationsRead();
+    await _runWrite(_service.markAllNotificationsRead);
     _notifications = await _service.getNotifications();
     notifyListeners();
   }

@@ -20,19 +20,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final TextEditingController _textCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   bool _isComposing = false;
+  late final CommunityProvider _provider;
+  int _lastMessageCount = 0;
 
   @override
   void initState() {
     super.initState();
+    _provider = context.read<CommunityProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<CommunityProvider>().loadMessages(widget.friend.userId).then((_) {
-        _scrollToBottom();
-      });
+      // Pesan dari teman langsung muncul tanpa perlu membuka ulang chat.
+      _provider.listenToChat(widget.friend.userId);
     });
   }
 
   @override
   void dispose() {
+    _provider.stopListeningToChat();
     _textCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -55,11 +58,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _textCtrl.clear();
     setState(() => _isComposing = false);
 
-    final provider = context.read<CommunityProvider>();
-    provider.sendMessage(
+    final messenger = ScaffoldMessenger.of(context);
+    _provider.sendMessage(
       otherUserId: widget.friend.userId,
       text: text,
-    ).then((_) {
+    ).then((error) {
+      if (error != null) {
+        messenger.showSnackBar(SnackBar(content: Text(error)));
+        if (mounted) _textCtrl.text = text; // kembalikan pesan agar bisa dikirim ulang
+      }
       _scrollToBottom();
     });
   }
@@ -68,6 +75,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<CommunityProvider>();
     final messages = provider.getCachedMessages(widget.friend.userId);
+    if (messages.length != _lastMessageCount) {
+      _lastMessageCount = messages.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAF8),

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:muslim_habit/models/community/community_model.dart';
 import 'package:muslim_habit/models/community/community_post_model.dart';
+import 'package:muslim_habit/models/community/community_notification_model.dart';
+import 'package:muslim_habit/models/community/user_profile_model.dart';
 import 'package:muslim_habit/services/community_service.dart';
 
 void main() {
@@ -137,5 +139,124 @@ void main() {
     final comm = (await budi.getAllCommunities()).first;
     final members = await budi.getCommunityMembers(comm);
     expect(members.map((m) => m.displayName), ['Ani', 'Budi']);
+  });
+
+  group('Teman, chat, dan notifikasi', () {
+    UserProfileModel profileOf(String uid, String name) =>
+        UserProfileModel(userId: uid, username: name.toLowerCase(), displayName: name);
+
+    setUp(() async {
+      await db.collection('public_profiles').doc('uid_ani').set({
+        'displayName': 'Ani', 'searchName': 'ani', 'updatedAt': DateTime(2026, 12, 1),
+      });
+      await db.collection('public_profiles').doc('uid_budi').set({
+        'displayName': 'Budi Santoso', 'searchName': 'budi santoso', 'updatedAt': DateTime(2026, 12, 2),
+      });
+      await db.collection('public_profiles').doc('uid_cici').set({
+        'displayName': 'Cici', 'searchName': 'cici', 'updatedAt': DateTime(2026, 12, 3),
+      });
+    });
+
+    test('Tanpa data contoh: teman, permintaan, dan notifikasi awalnya kosong', () async {
+      expect(await ani.getFriends(), isEmpty);
+      expect(await ani.getFriendRequests(), isEmpty);
+      expect(await ani.getNotifications(), isEmpty);
+    });
+
+    test('Permintaan pertemanan: dikirim, diterima, lalu keduanya berteman', () async {
+      await ani.addFriend(profileOf('uid_budi', 'Budi Santoso'));
+
+      expect(await ani.getFriends(), isEmpty); // belum diterima
+      final requests = await budi.getFriendRequests();
+      expect(requests.map((u) => u.displayName), ['Ani']);
+
+      final notif = await budi.getNotifications();
+      expect(notif.single.type, NotificationType.friendRequest);
+
+      await budi.acceptFriendRequest(requests.single);
+      expect((await ani.getFriends()).map((u) => u.displayName), ['Budi Santoso']);
+      expect((await budi.getFriends()).map((u) => u.displayName), ['Ani']);
+      expect(await budi.getFriendRequests(), isEmpty);
+      expect((await ani.getNotifications()).single.type, NotificationType.friendAccepted);
+    });
+
+    test('Saling menambahkan langsung jadi teman, tanpa permintaan ganda', () async {
+      await ani.addFriend(profileOf('uid_budi', 'Budi Santoso'));
+      await budi.addFriend(profileOf('uid_ani', 'Ani'));
+
+      expect((await ani.getFriends()).single.userId, 'uid_budi');
+      expect((await db.collection('friend_requests').get()).docs, hasLength(1));
+    });
+
+    test('Menolak permintaan menghapusnya', () async {
+      await ani.addFriend(profileOf('uid_budi', 'Budi Santoso'));
+      await budi.rejectFriendRequest('uid_ani');
+      expect(await budi.getFriendRequests(), isEmpty);
+      expect(await ani.getFriends(), isEmpty);
+    });
+
+    test('Rekomendasi berisi pengguna nyata, tanpa diri sendiri dan yang sudah diajak', () async {
+      await ani.addFriend(profileOf('uid_budi', 'Budi Santoso'));
+      final rec = await ani.getRecommendedFriends();
+      expect(rec.map((u) => u.userId), ['uid_cici']);
+    });
+
+    test('Cari pengguna berdasarkan awalan nama', () async {
+      expect((await ani.searchUsers('Bu')).map((u) => u.displayName), ['Budi Santoso']);
+      expect(await ani.searchUsers('ani'), isEmpty); // diri sendiri tidak ikut
+      expect(await ani.searchUsers('zzz'), isEmpty);
+    });
+
+    test('Chat tersimpan bersama dan muncul realtime di pihak lain', () async {
+      final chatId = ani.getChatId('uid_budi');
+      expect(chatId, budi.getChatId('uid_ani'));
+
+      final received = budi.watchMessages(chatId);
+      await ani.sendMessage(otherUserId: 'uid_budi', text: 'Assalamualaikum');
+      await budi.sendMessage(otherUserId: 'uid_ani', text: 'Waalaikumsalam');
+
+      final messages = await budi.getMessages(chatId);
+      expect(messages.map((m) => m.text), ['Assalamualaikum', 'Waalaikumsalam']);
+      expect(messages.first.senderId, 'uid_ani');
+      expect(
+        received,
+        emitsThrough(predicate<List<dynamic>>((l) => l.length == 2)),
+      );
+
+      final chat = await db.collection('chats').doc(chatId).get();
+      expect(chat.data()?['lastMessage'], 'Waalaikumsalam');
+      expect(chat.data()?['members'], ['uid_ani', 'uid_budi']);
+    });
+
+    test('Komentar memberi notifikasi ke penulis, lalu bisa ditandai dibaca', () async {
+      await ani.createCommunity(newCommunity());
+      await ani.addPost(newPost('post_n'));
+      await budi.addComment(CommunityCommentModel(
+        commentId: 'c_n',
+        postId: 'post_n',
+        userId: 'x',
+        userName: 'Budi',
+        userPhoto: '',
+        content: 'MasyaAllah',
+        createdAt: DateTime(2026, 12, 4),
+      ));
+
+      var notifs = await ani.getNotifications();
+      final comment = notifs.where((n) => n.type == NotificationType.postComment);
+      expect(comment.single.senderId, 'uid_budi');
+      expect(notifs.any((n) => !n.isRead), isTrue);
+
+      await ani.markAllNotificationsRead();
+      notifs = await ani.getNotifications();
+      expect(notifs.every((n) => n.isRead), isTrue);
+    });
+
+    test('Bergabung ke komunitas memberi notifikasi ke admin', () async {
+      await ani.createCommunity(newCommunity());
+      await budi.joinCommunity('comm_test');
+      final notifs = await ani.getNotifications();
+      expect(notifs.any((n) => n.type == NotificationType.communityJoined && n.senderId == 'uid_budi'),
+          isTrue);
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -17,7 +18,6 @@ class TambahTemanScreen extends StatefulWidget {
 
 class _TambahTemanScreenState extends State<TambahTemanScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
-  bool _isSearching = false;
 
   @override
   void dispose() {
@@ -133,20 +133,26 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
                         // Tombol Tolak
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Color(0xFFEF4444), size: 20),
-                          onPressed: () {
-                            provider.rejectFriendRequest(req.userId);
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
                             Navigator.pop(ctx);
+                            final error = await provider.rejectFriendRequest(req.userId);
+                            if (error != null) {
+                              messenger.showSnackBar(SnackBar(content: Text(error)));
+                            }
                           },
                         ),
                         // Tombol Terima
                         ElevatedButton(
-                          onPressed: () {
-                            provider.acceptFriendRequest(req);
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
                             Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            final error = await provider.acceptFriendRequest(req);
+                            messenger.showSnackBar(
                               SnackBar(
-                                content: Text('Permintaan pertemanan diterima! 🤝'),
-                                backgroundColor: const Color(0xFF518427),
+                                content: Text(error ?? 'Permintaan pertemanan diterima! 🤝'),
+                                backgroundColor:
+                                    error == null ? const Color(0xFF518427) : const Color(0xFFD32F2F),
                               ),
                             );
                           },
@@ -493,12 +499,14 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
             ),
           ),
           IconButton(
-            onPressed: () {
-              provider.addFriendFromRecommendation(user);
-              ScaffoldMessenger.of(context).showSnackBar(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final error = await provider.addFriendFromRecommendation(user);
+              messenger.showSnackBar(
                 SnackBar(
-                  content: Text('${user.displayName} berhasil ditambahkan sebagai teman! 🌿'),
-                  backgroundColor: const Color(0xFF518427),
+                  content: Text(error ?? 'Permintaan pertemanan dikirim ke ${user.displayName} 🌿'),
+                  backgroundColor:
+                      error == null ? const Color(0xFF518427) : const Color(0xFFD32F2F),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -526,17 +534,52 @@ class _SearchFriendSheet extends StatefulWidget {
 class _SearchFriendSheetState extends State<_SearchFriendSheet> {
   final TextEditingController _ctrl = TextEditingController();
   String _query = '';
+  List<UserProfileModel> _results = const [];
+  bool _searching = false;
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  /// Cari pengguna Muslim Habit lain (tunggu sebentar setelah mengetik).
+  void _onQueryChanged(String value) {
+    setState(() => _query = value);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () async {
+      if (value.trim().isEmpty) {
+        if (mounted) setState(() => _results = const []);
+        return;
+      }
+      setState(() => _searching = true);
+      final found = await context.read<CommunityProvider>().searchUsers(value);
+      if (!mounted || value != _query) return;
+      setState(() {
+        _results = found;
+        _searching = false;
+      });
+    });
+  }
+
+  Future<void> _addFriend(UserProfileModel user) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<CommunityProvider>().addFriendFromRecommendation(user);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Permintaan pertemanan dikirim ke ${user.displayName} 🌿'),
+        backgroundColor: error == null ? const Color(0xFF518427) : const Color(0xFFD32F2F),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CommunityProvider>();
-    final results = provider.searchFriends(_query);
+    final friendIds = provider.friends.map((f) => f.userId).toSet();
+    final results = _results;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.7,
@@ -571,7 +614,7 @@ class _SearchFriendSheetState extends State<_SearchFriendSheet> {
           TextField(
             controller: _ctrl,
             autofocus: true,
-            onChanged: (val) => setState(() => _query = val),
+            onChanged: _onQueryChanged,
             decoration: InputDecoration(
               hintText: 'Ketik nama atau username...',
               hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
@@ -587,10 +630,15 @@ class _SearchFriendSheetState extends State<_SearchFriendSheet> {
           ),
           const SizedBox(height: 14),
           Expanded(
-            child: results.isEmpty
+            child: _searching
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF518427)))
+                : results.isEmpty
                 ? Center(
                     child: Text(
-                      'Tidak ada hasil yang cocok',
+                      _query.trim().isEmpty
+                          ? 'Ketik nama pengguna Muslim Habit yang ingin kamu tambahkan'
+                          : 'Tidak ada pengguna dengan nama itu',
+                      textAlign: TextAlign.center,
                       style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
                     ),
                   )
@@ -604,7 +652,17 @@ class _SearchFriendSheetState extends State<_SearchFriendSheet> {
                           child: Text(u.displayName[0], style: GoogleFonts.inter(color: const Color(0xFF518427))),
                         ),
                         title: Text(u.displayName, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-                        subtitle: Text(u.activeStatusString, style: GoogleFonts.inter(fontSize: 12)),
+                        subtitle: Text(
+                          friendIds.contains(u.userId) ? 'Sudah berteman' : '@${u.username}',
+                          style: GoogleFonts.inter(fontSize: 12),
+                        ),
+                        trailing: friendIds.contains(u.userId)
+                            ? const Icon(Icons.check_circle_rounded, color: Color(0xFF518427))
+                            : IconButton(
+                                tooltip: 'Tambah teman',
+                                onPressed: () => _addFriend(u),
+                                icon: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF518427)),
+                              ),
                       );
                     },
                   ),
