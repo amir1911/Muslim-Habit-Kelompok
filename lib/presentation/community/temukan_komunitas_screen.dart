@@ -5,6 +5,7 @@ import '../../providers/community_provider.dart';
 import '../../models/community/community_model.dart';
 import 'detail_komunitas_screen.dart';
 import 'buat_komunitas_screen.dart';
+import 'community_ui_constants.dart';
 import '../../core/widgets/custom_back_button.dart';
 
 class TemukanKomunitasScreen extends StatefulWidget {
@@ -62,7 +63,11 @@ class _TemukanKomunitasScreenState extends State<TemukanKomunitasScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded, color: Colors.white),
+            icon: const Icon(
+              Icons.add_circle_outline_rounded,
+              color: Colors.white,
+              size: CommunityUiConstants.bannerIconSize,
+            ),
             tooltip: 'Buat Komunitas',
             onPressed: () {
               Navigator.push(
@@ -229,7 +234,11 @@ class _TemukanKomunitasScreenState extends State<TemukanKomunitasScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(Icons.people_alt_rounded, size: 12, color: const Color(0xFF94A3B8)),
+                const Icon(
+                  Icons.people_alt_rounded,
+                  size: CommunityUiConstants.metaIconSize,
+                  color: Color(0xFF94A3B8),
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '${comm.memberCount} anggota',

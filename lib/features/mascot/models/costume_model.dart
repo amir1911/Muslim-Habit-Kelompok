@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 // ============================================================================
@@ -6,7 +7,13 @@ import 'package:flutter/material.dart';
 // Pastikan gambar berformat PNG transparan.
 // ============================================================================
 class AccessoryPaths {
-  /// Path gambar Peci (PNG transparan di atas kepala unta)
+  /// Path gambar karakter dasar Nunu (PNG transparan 1219x1290)
+  static const String nunuBase = 'assets/images/accessories/nunu.png';
+
+  /// Path gambar Peci Islami Nunu (PNG transparan 1254x1254)
+  static const String peciNunu = 'assets/images/accessories/pecinunu1.png';
+
+  /// Path gambar Peci lama (untuk widget klasik)
   static const String peci = 'assets/images/accessories/peci.png';
 
   /// Path gambar Syal (PNG transparan melingkar di leher unta)
@@ -14,6 +21,70 @@ class AccessoryPaths {
 
   /// Path gambar Lonceng (PNG transparan di leher unta)
   static const String lonceng = 'assets/images/accessories/lonceng.png';
+}
+
+/// Slot penempatan aksesoris pada karakter maskot Nunu.
+/// Memisahkan layer agar beberapa aksesoris dapat dipasang bersamaan.
+enum AccessorySlot {
+  neck,
+  body,
+  head,
+}
+
+/// Konfigurasi posisi, skala, dan rotasi proporsional layer aksesoris
+/// terhadap kanvas karakter dasar Nunu (`assets/images/accessories/nunu.png`).
+class AccessoryLayerSpec {
+  final String id;
+  final AccessorySlot slot;
+  final String assetPath;
+  final double leftFactor;
+  final double topFactor;
+  final double widthFactor;
+  final double heightFactor;
+  final double rotationRad;
+  final int zOrder;
+
+  const AccessoryLayerSpec({
+    required this.id,
+    required this.slot,
+    required this.assetPath,
+    required this.leftFactor,
+    required this.topFactor,
+    required this.widthFactor,
+    required this.heightFactor,
+    this.rotationRad = 0.0,
+    this.zOrder = 10,
+  });
+
+  /// Rasio aspek asli `nunu.png` (1219 / 1290)
+  static const double baseAspectRatio = 1219.0 / 1290.0;
+
+  /// Konfigurasi layer yang sudah terkalibrasi untuk `NunuPreview`.
+  /// Tahap 1: Peci Islami (`pecinunu1.png`) pada kepala Nunu.
+  /// Tahap selanjutnya: syal, lonceng, dan aksesoris tambahan lainnya.
+  static const Map<String, AccessoryLayerSpec> registry = {
+    'peci': AccessoryLayerSpec(
+      id: 'peci',
+      slot: AccessorySlot.head,
+      assetPath: AccessoryPaths.peciNunu,
+      leftFactor: 0.116,
+      topFactor: -0.132,
+      widthFactor: 0.50,
+      heightFactor: 0.50,
+      rotationRad: -8.0 * math.pi / 180.0,
+      zOrder: 30,
+    ),
+  };
+
+  static List<AccessoryLayerSpec> resolveEquipped(Iterable<String> equippedIds) {
+    final layers = <AccessoryLayerSpec>[];
+    for (final id in equippedIds) {
+      final spec = registry[id];
+      if (spec != null) layers.add(spec);
+    }
+    layers.sort((a, b) => a.zOrder.compareTo(b.zOrder));
+    return layers;
+  }
 }
 
 /// Tipe Aksesoris Maskot Unta

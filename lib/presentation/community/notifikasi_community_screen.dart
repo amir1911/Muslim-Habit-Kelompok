@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../providers/community_provider.dart';
 import '../../models/community/community_notification_model.dart';
 import '../../core/widgets/custom_back_button.dart';
+import 'community_ui_constants.dart';
 
 class NotifikasiCommunityScreen extends StatelessWidget {
   const NotifikasiCommunityScreen({super.key});
@@ -49,7 +50,11 @@ class NotifikasiCommunityScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.notifications_off_outlined, size: 54, color: const Color(0xFFCBD5E1)),
+                  const Icon(
+                    Icons.notifications_off_outlined,
+                    size: CommunityUiConstants.emptyStateIconSize,
+                    color: Color(0xFFCBD5E1),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Tidak ada notifikasi baru',
@@ -122,12 +127,12 @@ class NotifikasiCommunityScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: color, size: 20),
+            child: Icon(icon, color: color, size: CommunityUiConstants.actionCardIconSize),
           ),
           const SizedBox(width: 12),
           Expanded(

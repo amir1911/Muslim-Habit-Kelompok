@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../models/app_notification_model.dart';
+import '../../models/community/community_notification_model.dart';
+import '../../providers/community_provider.dart';
 import '../../providers/notification_provider.dart';
 
 /// Halaman Daftar Notifikasi Muslim Habit
@@ -15,18 +17,41 @@ class NotificationScreen extends StatefulWidget {
 }
 
 class _NotificationScreenState extends State<NotificationScreen> {
-  AppNotificationCategory? _selectedCategory;
+  String _selectedFilter = 'all';
 
   @override
   Widget build(BuildContext context) {
     final notifProv = context.watch<NotificationProvider>();
-    final allNotifs = notifProv.notifications;
+    final communityProv = context.watch<CommunityProvider?>();
+    final allAppNotifs = notifProv.notifications;
+    final communityNotifs =
+        communityProv?.notifications ?? const <CommunityNotificationModel>[];
 
-    final filteredNotifs = _selectedCategory == null
-        ? allNotifs
-        : allNotifs.where((n) => n.category == _selectedCategory).toList();
+    final List<Object> filteredItems = [];
+    if (_selectedFilter == 'all') {
+      filteredItems.addAll(allAppNotifs);
+      filteredItems.addAll(communityNotifs);
+      filteredItems.sort((a, b) {
+        final ta = a is AppNotificationModel
+            ? a.timestamp
+            : (a as CommunityNotificationModel).createdAt;
+        final tb = b is AppNotificationModel
+            ? b.timestamp
+            : (b as CommunityNotificationModel).createdAt;
+        return tb.compareTo(ta);
+      });
+    } else if (_selectedFilter == 'komunitas') {
+      filteredItems.addAll(communityNotifs);
+    } else {
+      final cat = AppNotificationCategory.values.firstWhere(
+        (c) => c.name == _selectedFilter,
+        orElse: () => AppNotificationCategory.info,
+      );
+      filteredItems.addAll(allAppNotifs.where((n) => n.category == cat));
+    }
 
-    final unreadCount = notifProv.unreadCount;
+    final unreadCount =
+        notifProv.unreadCount + (communityProv?.unreadNotificationCount ?? 0);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F6EE),
@@ -54,6 +79,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             TextButton.icon(
               onPressed: () {
                 notifProv.markAllAsRead();
+                communityProv?.markAllNotificationsRead();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Semua notifikasi ditandai sudah dibaca.'),
@@ -103,15 +129,26 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
           // ── LIST NOTIFIKASI ──
           Expanded(
-            child: filteredNotifs.isEmpty
+            child: filteredItems.isEmpty
                 ? _buildEmptyState()
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     physics: const BouncingScrollPhysics(),
-                    itemCount: filteredNotifs.length,
+                    itemCount: filteredItems.length,
                     itemBuilder: (context, index) {
-                      final item = filteredNotifs[index];
-                      return _buildNotificationCard(context, notifProv, item);
+                      final item = filteredItems[index];
+                      if (item is CommunityNotificationModel) {
+                        return _buildCommunityNotificationCard(
+                          context,
+                          communityProv,
+                          item,
+                        );
+                      }
+                      return _buildNotificationCard(
+                        context,
+                        notifProv,
+                        item as AppNotificationModel,
+                      );
                     },
                   ),
           ),
@@ -121,12 +158,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
   }
 
   Widget _buildFilterChips() {
-    final filters = [
-      {'label': 'Semua', 'cat': null},
-      {'label': 'Ibadah', 'cat': AppNotificationCategory.ibadah},
-      {'label': 'Habit', 'cat': AppNotificationCategory.habit},
-      {'label': 'Streak', 'cat': AppNotificationCategory.streak},
-      {'label': 'Info', 'cat': AppNotificationCategory.info},
+    const filters = [
+      {'label': 'Semua', 'key': 'all'},
+      {'label': 'Ibadah', 'key': 'ibadah'},
+      {'label': 'Habit', 'key': 'habit'},
+      {'label': 'Streak', 'key': 'streak'},
+      {'label': 'Komunitas', 'key': 'komunitas'},
+      {'label': 'Info', 'key': 'info'},
     ];
 
     return Container(
@@ -139,13 +177,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final f = filters[index];
-          final cat = f['cat'] as AppNotificationCategory?;
-          final isSelected = _selectedCategory == cat;
+          final key = f['key']!;
+          final isSelected = _selectedFilter == key;
 
           return GestureDetector(
             onTap: () {
               setState(() {
-                _selectedCategory = cat;
+                _selectedFilter = key;
               });
             },
             child: Container(
@@ -166,7 +204,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               ),
               child: Center(
                 child: Text(
-                  f['label'] as String,
+                  f['label']!,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
@@ -177,6 +215,146 @@ class _NotificationScreenState extends State<NotificationScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildCommunityNotificationCard(
+    BuildContext context,
+    CommunityProvider? communityProv,
+    CommunityNotificationModel item,
+  ) {
+    IconData icon;
+    Color color;
+    String title;
+
+    switch (item.type) {
+      case NotificationType.friendRequest:
+        icon = Icons.person_add_rounded;
+        color = const Color(0xFF2563EB);
+        title = 'Permintaan Pertemanan';
+        break;
+      case NotificationType.friendAccepted:
+        icon = Icons.person_add_rounded;
+        color = const Color(0xFF2563EB);
+        title = 'Pertemanan Diterima';
+        break;
+      case NotificationType.newChat:
+        icon = Icons.chat_bubble_rounded;
+        color = const Color(0xFF10B981);
+        title = 'Pesan Baru';
+        break;
+      case NotificationType.postComment:
+        icon = Icons.mode_comment_rounded;
+        color = const Color(0xFFF59E0B);
+        title = 'Komentar Postingan';
+        break;
+      case NotificationType.postLike:
+        icon = Icons.favorite_rounded;
+        color = const Color(0xFFEF4444);
+        title = 'Suka Postingan';
+        break;
+      case NotificationType.communityJoined:
+      case NotificationType.communityInvite:
+      case NotificationType.announcement:
+        icon = Icons.groups_rounded;
+        color = const Color(0xFF518427);
+        title = 'Aktivitas Komunitas';
+        break;
+    }
+
+    final timeStr = _formatTimestamp(item.createdAt);
+
+    return GestureDetector(
+      onTap: () {
+        if (!item.isRead) {
+          communityProv?.markAllNotificationsRead();
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: item.isRead ? Colors.white : const Color(0xFFF2F9E8),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: item.isRead ? const Color(0xFFE5E7EB) : const Color(0xFFBCE388),
+            width: item.isRead ? 1.0 : 1.3,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: item.isRead
+                  ? Colors.black.withValues(alpha: 0.02)
+                  : const Color(0xFF518427).withValues(alpha: 0.06),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800,
+                            color: const Color(0xFF1F2937),
+                          ),
+                        ),
+                      ),
+                      if (!item.isRead)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(left: 6),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF518427),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.message,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF4B5563),
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    timeStr,
+                    style: GoogleFonts.inter(
+                      fontSize: 10.5,
+                      color: const Color(0xFF9CA3AF),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

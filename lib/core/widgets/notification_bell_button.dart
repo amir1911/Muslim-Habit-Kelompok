@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/community_provider.dart';
 import '../../presentation/notifications/notification_screen.dart';
 
 /// Tombol Lonceng Notifikasi Terpadu Muslim Habit
@@ -21,7 +22,9 @@ class NotificationBellButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final notifProv = context.watch<NotificationProvider?>();
-    final unread = notifProv?.unreadCount ?? 0;
+    final communityProv = context.watch<CommunityProvider?>();
+    final unread =
+        (notifProv?.unreadCount ?? 0) + (communityProv?.unreadNotificationCount ?? 0);
     final bg = backgroundColor ?? const Color(0xFF2E5714);
     final ic = iconColor ?? Colors.white;
 

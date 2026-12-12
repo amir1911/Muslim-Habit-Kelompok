@@ -19,6 +19,9 @@ class FastingAlarmService {
   static const MethodChannel _alarmChannel = MethodChannel('com.muslimhabit/alarm_engine');
   static const String _keyScheduledIds = 'fasting_scheduled_alarm_ids_v1';
   bool _isInitialized = false;
+  int _previewRequestId = 0;
+
+  Stream<PlayerState> get previewPlayerStateStream => _ringtonePlayer.playerStateStream;
 
   /// Inisialisasi service notifikasi & zona waktu lokal
   Future<void> init() async {
@@ -388,20 +391,32 @@ class FastingAlarmService {
     }
   }
 
-  /// Memutar preview satu kali (tanpa loop) untuk pengujian suara di pengaturan
+  /// Memutar preview satu kali (tanpa loop) untuk pengujian suara di pengaturan.
+  /// Menggunakan [_previewRequestId] untuk mencegah race condition saat berpindah nada cepat.
   Future<void> playPreviewSound(String ringtoneName) async {
+    final requestId = ++_previewRequestId;
     try {
       final assetPath = getRingtoneAsset(ringtoneName);
       debugPrint('[FastingAlarmService] Memutar preview: $ringtoneName ($assetPath)');
-      await stopAlarmSound();
+      try {
+        await _ringtonePlayer.stop();
+      } catch (_) {}
+      if (_previewRequestId != requestId) return;
+
       await _ringtonePlayer.setVolume(1.0);
+      if (_previewRequestId != requestId) return;
+
       try {
         await _ringtonePlayer.setAsset(assetPath);
       } catch (assetErr) {
         debugPrint('[FastingAlarmService] Fallback ke adzan.mp3 untuk preview: $assetErr');
         await _ringtonePlayer.setAsset('assets/audio/adzan.mp3');
       }
+      if (_previewRequestId != requestId) return;
+
       await _ringtonePlayer.setLoopMode(LoopMode.off);
+      if (_previewRequestId != requestId) return;
+
       await _ringtonePlayer.play();
     } catch (e) {
       debugPrint('[FastingAlarmService] Error playing preview sound ($ringtoneName): $e');
@@ -410,6 +425,7 @@ class FastingAlarmService {
 
   /// Menghentikan nada alarm atau preview
   Future<void> stopAlarmSound() async {
+    ++_previewRequestId;
     try {
       await _ringtonePlayer.stop();
     } catch (_) {}

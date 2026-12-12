@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 import '../../models/fasting_plan.dart';
 import '../../providers/fasting_provider.dart';
@@ -35,6 +37,12 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
     final provider = context.read<FastingProvider>();
     _config = provider.alarmConfig;
     _applyToAll = _config.applyToAllFastingDays;
+  }
+
+  @override
+  void dispose() {
+    FastingAlarmService().stopAlarmSound();
+    super.dispose();
   }
 
   Future<void> _pickSahurTime() async {
@@ -73,7 +81,7 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
         .map((r) => {'title': r.title, 'desc': r.description})
         .toList();
 
-    String? playingRingtone;
+    final current = isSahur ? _config.sahurRingtone : _config.iftarRingtone;
 
     showModalBottomSheet(
       context: context,
@@ -82,144 +90,19 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) {
-          final current = isSahur ? _config.sahurRingtone : _config.iftarRingtone;
-
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Pilih Nada Dering ${isSahur ? 'Sahur' : 'Iftar'}',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1E293B),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Tekan tombol putar untuk mendengar cuplikan suara',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (playingRingtone != null)
-                      IconButton(
-                        tooltip: 'Hentikan Suara',
-                        icon: const Icon(Icons.stop_circle_rounded, color: Colors.redAccent, size: 26),
-                        onPressed: () {
-                          FastingAlarmService().stopAlarmSound();
-                          setModalState(() => playingRingtone = null);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                ...options.map((item) {
-                  final opt = item['title']!;
-                  final desc = item['desc']!;
-                  final isSelected = current == opt;
-                  final isAudioPlaying = playingRingtone == opt;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? const Color(0xFF518427).withValues(alpha: 0.08)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected ? const Color(0xFF518427) : const Color(0xFFE2E8F0),
-                        width: isSelected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                      leading: InkWell(
-                        onTap: () async {
-                          if (isAudioPlaying) {
-                            await FastingAlarmService().stopAlarmSound();
-                            setModalState(() => playingRingtone = null);
-                          } else {
-                            await FastingAlarmService().playPreviewSound(opt);
-                            setModalState(() => playingRingtone = opt);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isAudioPlaying
-                                ? Colors.redAccent.withValues(alpha: 0.15)
-                                : const Color(0xFF518427).withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isAudioPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                            color: isAudioPlaying ? Colors.redAccent : const Color(0xFF518427),
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        opt,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected ? const Color(0xFF518427) : const Color(0xFF1E293B),
-                        ),
-                      ),
-                      subtitle: Text(
-                        desc,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                      trailing: isSelected
-                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF518427), size: 22)
-                          : const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFFCBD5E1), size: 22),
-                      onTap: () {
-                        FastingAlarmService().stopAlarmSound();
-                        setState(() {
-                          if (isSahur) {
-                            _config = _config.copyWith(sahurRingtone: opt);
-                          } else {
-                            _config = _config.copyWith(iftarRingtone: opt);
-                          }
-                        });
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  );
-                }),
-              ],
-            ),
-          );
+      builder: (ctx) => _RingtonePickerSheet(
+        isSahur: isSahur,
+        options: options,
+        selectedRingtone: current,
+        onSelect: (opt) {
+          setState(() {
+            if (isSahur) {
+              _config = _config.copyWith(sahurRingtone: opt);
+            } else {
+              _config = _config.copyWith(iftarRingtone: opt);
+            }
+          });
+          Navigator.pop(ctx);
         },
       ),
     ).whenComplete(() {
@@ -788,6 +671,223 @@ class _PengaturanAlarmPuasaScreenState extends State<PengaturanAlarmPuasaScreen>
             const SizedBox(width: 4),
             const Icon(Icons.chevron_right_rounded, size: 18, color: Colors.grey),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RingtonePickerSheet extends StatefulWidget {
+  final bool isSahur;
+  final List<Map<String, String>> options;
+  final String selectedRingtone;
+  final ValueChanged<String> onSelect;
+
+  const _RingtonePickerSheet({
+    required this.isSahur,
+    required this.options,
+    required this.selectedRingtone,
+    required this.onSelect,
+  });
+
+  @override
+  State<_RingtonePickerSheet> createState() => _RingtonePickerSheetState();
+}
+
+class _RingtonePickerSheetState extends State<_RingtonePickerSheet> {
+  String? _playingRingtone;
+  StreamSubscription<PlayerState>? _playerSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _playerSub = FastingAlarmService().previewPlayerStateStream.listen((state) {
+      if (!mounted) return;
+      if (state.processingState == ProcessingState.completed && _playingRingtone != null) {
+        setState(() => _playingRingtone = null);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _playerSub?.cancel();
+    FastingAlarmService().stopAlarmSound();
+    super.dispose();
+  }
+
+  Future<void> _togglePreview(String ringtone) async {
+    if (_playingRingtone == ringtone) {
+      setState(() => _playingRingtone = null);
+      await FastingAlarmService().stopAlarmSound();
+    } else {
+      setState(() => _playingRingtone = ringtone);
+      await FastingAlarmService().playPreviewSound(ringtone);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.of(context).size.height * 0.85;
+    final viewInsetsBottom = MediaQuery.of(context).viewInsets.bottom;
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + viewInsetsBottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pilih Nada Dering ${widget.isSahur ? 'Sahur' : 'Iftar'}',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tekan tombol putar untuk mendengar cuplikan suara',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_playingRingtone != null)
+                    IconButton(
+                      tooltip: 'Hentikan Suara',
+                      icon: const Icon(
+                        Icons.stop_circle_rounded,
+                        color: Colors.redAccent,
+                        size: 26,
+                      ),
+                      onPressed: () {
+                        setState(() => _playingRingtone = null);
+                        FastingAlarmService().stopAlarmSound();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: widget.options.map((item) {
+                      final opt = item['title']!;
+                      final desc = item['desc']!;
+                      final isSelected = widget.selectedRingtone == opt;
+                      final isAudioPlaying = _playingRingtone == opt;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFF518427).withValues(alpha: 0.08)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSelected
+                                ? const Color(0xFF518427)
+                                : const Color(0xFFE2E8F0),
+                            width: isSelected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          leading: InkWell(
+                            onTap: () => _togglePreview(opt),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: isAudioPlaying
+                                    ? Colors.redAccent.withValues(alpha: 0.15)
+                                    : const Color(0xFF518427).withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isAudioPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: isAudioPlaying
+                                    ? Colors.redAccent
+                                    : const Color(0xFF518427),
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            opt,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight:
+                                  isSelected ? FontWeight.w700 : FontWeight.w600,
+                              color: isSelected
+                                  ? const Color(0xFF518427)
+                                  : const Color(0xFF1E293B),
+                            ),
+                          ),
+                          subtitle: Text(
+                            desc,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: Color(0xFF518427),
+                                  size: 22,
+                                )
+                              : const Icon(
+                                  Icons.radio_button_unchecked_rounded,
+                                  color: Color(0xFFCBD5E1),
+                                  size: 22,
+                                ),
+                          onTap: () {
+                            setState(() => _playingRingtone = null);
+                            FastingAlarmService().stopAlarmSound();
+                            widget.onSelect(opt);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

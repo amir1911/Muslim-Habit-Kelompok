@@ -6,6 +6,7 @@ import '../../models/community/community_model.dart';
 import '../../models/community/community_post_model.dart';
 import '../../models/community/user_profile_model.dart';
 import '../../providers/community_provider.dart';
+import 'community_ui_constants.dart';
 import '../../core/widgets/custom_back_button.dart';
 
 class DetailKomunitasScreen extends StatefulWidget {
@@ -317,7 +318,7 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
                     const SizedBox(height: 8),
                     ElevatedButton.icon(
                       onPressed: _isPosting ? null : _submitPost,
-                      icon: const Icon(Icons.send_rounded, size: 15),
+                      icon: const Icon(Icons.send_rounded, size: CommunityUiConstants.sendIconSize),
                       label: Text(
                         'Posting',
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
@@ -468,7 +469,7 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
                 },
                 icon: Icon(
                   isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  size: 18,
+                  size: CommunityUiConstants.actionIconSize,
                   color: isLiked ? const Color(0xFFEF4444) : const Color(0xFF64748B),
                 ),
                 label: Text(
@@ -483,7 +484,11 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
               const SizedBox(width: 12),
               TextButton.icon(
                 onPressed: () => _showCommentSheet(context, post),
-                icon: const Icon(Icons.mode_comment_outlined, size: 17, color: Color(0xFF64748B)),
+                icon: const Icon(
+                  Icons.mode_comment_outlined,
+                  size: CommunityUiConstants.actionIconSize,
+                  color: Color(0xFF64748B),
+                ),
                 label: Text(
                   '${post.commentCount} Komentar',
                   style: GoogleFonts.inter(
@@ -560,7 +565,7 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
           CircleAvatar(
             radius: 18,
             backgroundColor: color.withValues(alpha: 0.12),
-            child: Icon(icon, color: color, size: 18),
+            child: Icon(icon, color: color, size: CommunityUiConstants.actionIconSize),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -610,7 +615,11 @@ class _DetailKomunitasScreenState extends State<DetailKomunitasScreen> with Sing
             children: [
               Row(
                 children: [
-                  const Icon(Icons.rule_rounded, color: Color(0xFF518427), size: 22),
+                  const Icon(
+                    Icons.rule_rounded,
+                    color: Color(0xFF518427),
+                    size: CommunityUiConstants.bannerIconSize,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Aturan & Adab Komunitas',
@@ -670,142 +679,158 @@ class _CommentSheetState extends State<_CommentSheet> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CommunityProvider>();
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom;
+    final sheetHeight = (media.size.height * 0.72 + bottomInset).clamp(0.0, media.size.height * 0.92);
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      height: sheetHeight,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
-                borderRadius: BorderRadius.circular(2),
+      child: SafeArea(
+        top: false,
+        bottom: true,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 12),
+          child: Column(
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Komentar',
-            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: FutureBuilder<List<CommunityCommentModel>>(
-              future: provider.getCommentsForPost(widget.post.postId),
-              builder: (context, snapshot) {
-                final comments = snapshot.data ?? [];
-                if (comments.isEmpty) {
-                  return Center(
-                    child: Text(
-                      'Belum ada komentar. Tulis komentar pertamamu!',
-                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
-                    ),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: comments.length,
-                  itemBuilder: (context, i) {
-                    final c = comments[i];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: const Color(0xFFE2E8F0),
-                            child: Text(
-                              c.userName[0],
-                              style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF518427)),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF8FAF7),
-                                borderRadius: BorderRadius.circular(12),
+              const SizedBox(height: 12),
+              Text(
+                'Komentar',
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: FutureBuilder<List<CommunityCommentModel>>(
+                  future: provider.getCommentsForPost(widget.post.postId),
+                  builder: (context, snapshot) {
+                    final comments = snapshot.data ?? [];
+                    if (comments.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'Belum ada komentar. Tulis komentar pertamamu!',
+                          style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                        ),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: comments.length,
+                      itemBuilder: (context, i) {
+                        final c = comments[i];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: const Color(0xFFE2E8F0),
+                                child: Text(
+                                  c.userName[0],
+                                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: const Color(0xFF518427)),
+                                ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c.userName,
-                                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAF7),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    c.content,
-                                    style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF334155)),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        c.userName,
+                                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        c.content,
+                                        style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF334155)),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _commentCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'Tulis komentar santun...',
-                    hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
-                    filled: true,
-                    fillColor: const Color(0xFFF1F5F9),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () async {
-                  final text = _commentCtrl.text.trim();
-                  if (text.isEmpty) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  final error = await provider.addComment(
-                    communityId: widget.communityId,
-                    postId: widget.post.postId,
-                    content: text,
-                  );
-                  if (error != null) {
-                    messenger.showSnackBar(SnackBar(content: Text(error)));
-                    return;
-                  }
-                  _commentCtrl.clear();
-                  setState(() {});
-                },
-                icon: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF518427),
-                    shape: BoxShape.circle,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _commentCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'Tulis komentar santun...',
+                        hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF94A3B8)),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      ),
+                    ),
                   ),
-                  child: const Icon(Icons.send_rounded, color: Colors.white, size: 16),
-                ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () async {
+                      final text = _commentCtrl.text.trim();
+                      if (text.isEmpty) return;
+                      final messenger = ScaffoldMessenger.of(context);
+                      final error = await provider.addComment(
+                        communityId: widget.communityId,
+                        postId: widget.post.postId,
+                        content: text,
+                      );
+                      if (error != null) {
+                        messenger.showSnackBar(SnackBar(content: Text(error)));
+                        return;
+                      }
+                      _commentCtrl.clear();
+                      setState(() {});
+                    },
+                    icon: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF518427),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: CommunityUiConstants.sendIconSize,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

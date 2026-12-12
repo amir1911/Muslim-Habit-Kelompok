@@ -180,7 +180,9 @@ class CommunityProvider extends ChangeNotifier {
     );
 
     final error = await _runWrite(() => _service.createCommunity(newComm));
-    await refreshAll();
+    if (error == null) {
+      await refreshAll();
+    }
     return error;
   }
 

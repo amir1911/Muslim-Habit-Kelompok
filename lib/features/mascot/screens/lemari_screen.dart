@@ -9,6 +9,7 @@ import '../models/costume_model.dart';
 import '../providers/mascot_provider.dart';
 import '../widgets/dashed_circle_button.dart';
 import '../widgets/mascot_character.dart';
+import '../widgets/nunu_preview.dart';
 import 'toko_screen.dart';
 
 /// Halaman Lemari Kostum & Aksesoris Unta (LemariScreen)
@@ -22,6 +23,7 @@ class LemariScreen extends StatefulWidget {
 class _LemariScreenState extends State<LemariScreen> {
   // 0: Semua, 1: Aksesoris, 2: Kostum
   int _selectedFilterIndex = 0;
+  bool _useNunuPreview = true;
 
   @override
   Widget build(BuildContext context) {
@@ -551,16 +553,69 @@ class _LemariScreenState extends State<LemariScreen> {
           ),
         ],
       ),
-      child: Center(
-        child: MascotCharacter(
-          height: 200,
-          costumeId: mascotProv.equippedCostume,
-          equippedAccessories: mascotProv.equippedAccessories,
-          onTap: () {
-            HapticFeedback.lightImpact();
-            mascotProv.cycleDialogue();
-          },
-        ),
+      child: Stack(
+        children: [
+          Center(
+            child: _useNunuPreview
+                ? NunuPreview(
+                    height: 224,
+                    equippedAccessories: mascotProv.equippedAccessories,
+                    onTap: () => mascotProv.cycleDialogue(),
+                  )
+                : MascotCharacter(
+                    height: 200,
+                    costumeId: mascotProv.equippedCostume,
+                    equippedAccessories: mascotProv.equippedAccessories,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      mascotProv.cycleDialogue();
+                    },
+                  ),
+          ),
+          Positioned(
+            top: 10,
+            right: 10,
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _useNunuPreview = !_useNunuPreview);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _useNunuPreview ? Icons.auto_awesome_rounded : Icons.pets_rounded,
+                      size: 13,
+                      color: const Color(0xFF518427),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _useNunuPreview ? 'Preview Nunu' : 'Mode Klasik',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF2E5714),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

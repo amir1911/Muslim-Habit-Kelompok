@@ -97,6 +97,8 @@ flutter:
   assets:
     - assets/images/
     - assets/images/accessories/
+    - assets/images/accessories/nunu.png
+    - assets/images/accessories/pecinunu1.png
     - assets/images/accessories/peci.png
     - assets/images/accessories/syal.png
     - assets/images/accessories/lonceng.png

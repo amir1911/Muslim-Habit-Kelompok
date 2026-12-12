@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/community_provider.dart';
 import '../../models/community/user_profile_model.dart';
 import 'buat_komunitas_screen.dart';
+import 'community_ui_constants.dart';
 import 'temukan_komunitas_screen.dart';
 import '../../core/widgets/custom_back_button.dart';
 
@@ -261,14 +262,20 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: CommunityUiConstants.bannerIconContainerSize,
+                    height: CommunityUiConstants.bannerIconContainerSize,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.group_work_rounded, color: Colors.white, size: 22),
+                    child: const Icon(
+                      Icons.group_add_rounded,
+                      color: Colors.white,
+                      size: CommunityUiConstants.bannerIconSize,
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +298,11 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: Colors.white,
+                    size: CommunityUiConstants.bannerArrowIconSize,
+                  ),
                 ],
               ),
             ),
@@ -418,12 +429,16 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(0xFF518427).withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: const Color(0xFF518427), size: 20),
+              child: Icon(
+                icon,
+                color: const Color(0xFF518427),
+                size: CommunityUiConstants.actionCardIconSize,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -517,7 +532,11 @@ class _TambahTemanScreenState extends State<TambahTemanScreen> {
                 color: const Color(0xFF518427).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.person_add_alt_1_rounded, size: 18, color: Color(0xFF518427)),
+              child: const Icon(
+                Icons.person_add_alt_1_rounded,
+                size: CommunityUiConstants.actionIconSize,
+                color: Color(0xFF518427),
+              ),
             ),
           ),
         ],
@@ -581,14 +600,19 @@ class _SearchFriendSheetState extends State<_SearchFriendSheet> {
     final friendIds = provider.friends.map((f) => f.userId).toSet();
     final results = _results;
 
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Container(
       height: MediaQuery.of(context).size.height * 0.7,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
+      child: SafeArea(
+        top: false,
+        bottom: true,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset + 20),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
@@ -668,6 +692,8 @@ class _SearchFriendSheetState extends State<_SearchFriendSheet> {
                   ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

@@ -9,11 +9,11 @@ import 'chat_detail_screen.dart';
 import 'tambah_teman_screen.dart';
 import 'temukan_komunitas_screen.dart';
 import 'buat_komunitas_screen.dart';
+import 'community_ui_constants.dart';
 import 'detail_komunitas_screen.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
-import 'notifikasi_community_screen.dart';
 import '../../providers/habit_provider.dart';
 import '../shell/main_navigation_shell.dart';
 
@@ -62,16 +62,16 @@ class CommunityScreen extends StatelessWidget {
     final habitProv = context.watch<HabitProvider?>();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       child: Row(
         children: [
           // Back button selalu aktif dengan navigasi stack yang benar
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 6),
             child: CustomBackButton(
               isLightBackground: true,
-              size: 38,
-              iconSize: 18,
+              size: CommunityUiConstants.headerActionButtonSize,
+              iconSize: CommunityUiConstants.headerActionIconSize,
               onTap: () {
                 if (Navigator.canPop(context)) {
                   Navigator.pop(context);
@@ -85,57 +85,87 @@ class CommunityScreen extends StatelessWidget {
             ),
           ),
 
-          Text(
-            'Komunitas',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF518427),
+          Flexible(
+            fit: FlexFit.loose,
+            child: Text(
+              'Komunitas',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18.5,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF518427),
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
 
-          // 1. Icon Api (Streak)
-          StreakBadge(
-            streakOverride: habitProv?.streakCount,
-            backgroundColor: const Color(0xFF518427),
-            iconColor: const Color(0xFFFFB300),
-          ),
-          const SizedBox(width: 6),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 1. Icon Api (Streak)
+                    StreakBadge(
+                      streakOverride: habitProv?.streakCount,
+                      backgroundColor: const Color(0xFF518427),
+                      iconColor: const Color(0xFFFFB300),
+                      height: CommunityUiConstants.headerBadgeHeight,
+                    ),
+                    const SizedBox(width: 6),
 
-          // 2. Icon Bintang (Poin)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: const Color(0xFF518427),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.star_rounded, size: 15, color: Color(0xFFFFD700)),
-                const SizedBox(width: 4),
-                Text(
-                  '${habitProv?.userPoints ?? 10}',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
+                    // 2. Icon Bintang (Poin)
+                    Container(
+                      height: CommunityUiConstants.headerBadgeHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF518427),
+                        borderRadius: BorderRadius.circular(
+                          CommunityUiConstants.headerBadgeHeight / 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: CommunityUiConstants.headerStarIconSize,
+                            color: Color(0xFFFFD700),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${habitProv?.userPoints ?? 10}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+
+                    // 3. Icon Lonceng (Notifikasi Terpadu termasuk Aktivitas Komunitas)
+                    const NotificationBellButton(
+                      backgroundColor: Color(0xFF518427),
+                      size: CommunityUiConstants.headerActionButtonSize,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-
-          // 3. Aktivitas Komunitas (permintaan teman, komentar, anggota baru)
-          const _CommunityActivityButton(),
-          const SizedBox(width: 6),
-
-          // 4. Icon Lonceng (Notifikasi Terpadu)
-          const NotificationBellButton(
-            backgroundColor: Color(0xFF518427),
-            size: 34,
           ),
         ],
       ),
@@ -658,7 +688,11 @@ class CommunityScreen extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.people_outline_rounded, size: 13, color: Colors.white),
+                          const Icon(
+                            Icons.people_outline_rounded,
+                            size: CommunityUiConstants.metaIconSize,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${comm.memberCount} members',
@@ -751,14 +785,20 @@ class CommunityScreen extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              width: CommunityUiConstants.bannerIconContainerSize,
+              height: CommunityUiConstants.bannerIconContainerSize,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: Colors.white, size: 22),
+              child: Icon(
+                icon,
+                color: Colors.white,
+                size: CommunityUiConstants.bannerIconSize,
+              ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,7 +822,11 @@ class CommunityScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Colors.white,
+              size: CommunityUiConstants.bannerArrowIconSize,
+            ),
           ],
         ),
       ),
@@ -798,7 +842,11 @@ class CommunityScreen extends StatelessWidget {
       alignment: Alignment.center,
       child: Column(
         children: [
-          Icon(Icons.person_add_disabled_rounded, size: 54, color: const Color(0xFFCBD5E1)),
+          Icon(
+            Icons.person_add_disabled_rounded,
+            size: CommunityUiConstants.emptyStateIconSize,
+            color: const Color(0xFFCBD5E1),
+          ),
           const SizedBox(height: 12),
           Text(
             'Belum Ada Teman',
@@ -825,7 +873,11 @@ class CommunityScreen extends StatelessWidget {
       alignment: Alignment.center,
       child: Column(
         children: [
-          Icon(Icons.group_off_rounded, size: 54, color: const Color(0xFFCBD5E1)),
+          Icon(
+            Icons.group_off_rounded,
+            size: CommunityUiConstants.emptyStateIconSize,
+            color: const Color(0xFFCBD5E1),
+          ),
           const SizedBox(height: 12),
           Text(
             'Belum Bergabung Komunitas',
@@ -842,62 +894,6 @@ class CommunityScreen extends StatelessWidget {
             style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF64748B)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Tombol ke notifikasi komunitas, dengan jumlah yang belum dibaca.
-class _CommunityActivityButton extends StatelessWidget {
-  const _CommunityActivityButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final unread = context.watch<CommunityProvider>().unreadNotificationCount;
-    return Tooltip(
-      message: 'Aktivitas Komunitas',
-      child: GestureDetector(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const NotifikasiCommunityScreen()),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: const BoxDecoration(
-                color: Color(0xFF518427),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.people_alt_rounded, size: 18, color: Colors.white),
-            ),
-            if (unread > 0)
-              Positioned(
-                right: -3,
-                top: -3,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  constraints: const BoxConstraints(minWidth: 17),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                  child: Text(
-                    unread > 9 ? '9+' : '$unread',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
