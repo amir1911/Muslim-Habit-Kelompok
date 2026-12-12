@@ -8,6 +8,20 @@ class PrayerAlarmModel {
   final bool isVibrateActive;
   final bool applyToAllDays;
 
+  /// Nama nada alarm di res/raw (bukan suara adzan, agar adzan tidak
+  /// berkumandang sebelum waktunya).
+  final String ringtone;
+
+  static const String defaultRingtone = 'genta_islami';
+
+  /// Pilihan nada alarm: nama file -> label.
+  static const Map<String, String> ringtones = {
+    'genta_islami': 'Genta Islami',
+    'nada_lembut': 'Nada Lembut',
+    'bel_tradisional': 'Bel Tradisional',
+    'bedug': 'Bedug',
+  };
+
   const PrayerAlarmModel({
     required this.prayerKey,
     required this.name,
@@ -17,6 +31,7 @@ class PrayerAlarmModel {
     this.snoozeMinutes = 5,
     this.isVibrateActive = true,
     this.applyToAllDays = true,
+    this.ringtone = defaultRingtone,
   });
 
   PrayerAlarmModel copyWith({
@@ -26,6 +41,7 @@ class PrayerAlarmModel {
     int? snoozeMinutes,
     bool? isVibrateActive,
     bool? applyToAllDays,
+    String? ringtone,
   }) {
     return PrayerAlarmModel(
       prayerKey: prayerKey,
@@ -36,6 +52,7 @@ class PrayerAlarmModel {
       snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
       isVibrateActive: isVibrateActive ?? this.isVibrateActive,
       applyToAllDays: applyToAllDays ?? this.applyToAllDays,
+      ringtone: ringtone ?? this.ringtone,
     );
   }
 
@@ -49,6 +66,7 @@ class PrayerAlarmModel {
       'snoozeMinutes': snoozeMinutes,
       'isVibrateActive': isVibrateActive,
       'applyToAllDays': applyToAllDays,
+      'ringtone': ringtone,
     };
   }
 
@@ -62,6 +80,9 @@ class PrayerAlarmModel {
       snoozeMinutes: json['snoozeMinutes'] as int? ?? 5,
       isVibrateActive: json['isVibrateActive'] as bool? ?? true,
       applyToAllDays: json['applyToAllDays'] as bool? ?? true,
+      ringtone: ringtones.containsKey(json['ringtone'])
+          ? json['ringtone'] as String
+          : defaultRingtone,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../models/prayer_alarm_model.dart';
@@ -50,10 +51,115 @@ class _SholatEditAlarmScreenState extends State<SholatEditAlarmScreen> {
     {'key': 'isya', 'name': 'Isya'},
   ];
 
+  final AudioPlayer _previewPlayer = AudioPlayer();
+  String? _previewing;
+
   @override
   void initState() {
     super.initState();
     _activePrayerKey = widget.initialPrayerKey.toLowerCase();
+  }
+
+  @override
+  void dispose() {
+    _previewPlayer.dispose();
+    super.dispose();
+  }
+
+  /// Putar contoh nada alarm; ketuk lagi untuk berhenti.
+  Future<void> _togglePreview(String ringtone) async {
+    if (_previewing == ringtone) {
+      await _previewPlayer.stop();
+      if (mounted) setState(() => _previewing = null);
+      return;
+    }
+    setState(() => _previewing = ringtone);
+    try {
+      await _previewPlayer.stop();
+      await _previewPlayer.setAsset('assets/audio/$ringtone.wav');
+      await _previewPlayer.play();
+    } catch (_) {}
+    if (mounted && _previewing == ringtone) setState(() => _previewing = null);
+  }
+
+  Widget _buildRingtoneSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE3E8DA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.music_note_rounded, size: 18, color: Color(0xFF518427)),
+              const SizedBox(width: 8),
+              Text(
+                'Nada Alarm',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF2C3E1F),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Alarm memakai nada ini. Adzan hanya berkumandang tepat di waktu salat.',
+            style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF8B967D)),
+          ),
+          const SizedBox(height: 8),
+          for (final entry in PrayerAlarmModel.ringtones.entries)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() {
+                _currentConfig = _currentConfig.copyWith(ringtone: entry.key);
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      _currentConfig.ringtone == entry.key
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 20,
+                      color: const Color(0xFF518427),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        entry.value,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF2C3E1F),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: _previewing == entry.key ? 'Hentikan' : 'Dengarkan',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _togglePreview(entry.key),
+                      icon: Icon(
+                        _previewing == entry.key
+                            ? Icons.stop_circle_rounded
+                            : Icons.play_circle_fill_rounded,
+                        color: const Color(0xFF518427),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _loadConfig(PrayerTimeProvider provider) {
@@ -603,6 +709,8 @@ class _SholatEditAlarmScreenState extends State<SholatEditAlarmScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                _buildRingtoneSection(),
+                const SizedBox(height: 14),
 
                 // 5. Checkbox "Terapkan untuk semua hari"
                 GestureDetector(
@@ -669,6 +777,7 @@ class _SholatEditAlarmScreenState extends State<SholatEditAlarmScreen> {
                 height: 48,
                 child: ElevatedButton(
                   onPressed: () async {
+                    await _previewPlayer.stop();
                     await prayerProvider.saveAlarmModel(_currentConfig);
 
                     // Simpan seluruh preferensi Adzan Otomatis secara permanen

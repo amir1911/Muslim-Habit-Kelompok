@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/app_colors.dart';
 import '../../providers/habit_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/backup_service.dart';
@@ -14,12 +13,15 @@ import '../habits/kalender_planning_screen.dart';
 import '../habits/widgets/edit_plan_bottom_sheet.dart';
 import '../badges/badges_screen.dart';
 import '../doa/doa_screen.dart';
-import '../../features/mascot/screens/chatbot_screen.dart';
 import '../../features/ai_companion/screens/companion_settings_screen.dart';
 import '../../services/smart_notification_service.dart';
 import '../../core/widgets/streak_badge.dart';
 import '../../core/widgets/notification_bell_button.dart';
 import 'backup_sync_screen.dart';
+import 'help_center_screen.dart';
+import 'about_app_screen.dart';
+import 'community_guide_screen.dart';
+import '../../providers/community_provider.dart';
 import '../../core/utils/firebase_guard.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -57,7 +59,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final habitProv = context.watch<HabitProvider>();
     final userName = habitProv.userName.isNotEmpty ? habitProv.userName : 'Sahabat Muslim';
-    final userLevel = habitProv.userLevel;
     final streak = habitProv.streakCount;
     final xp = habitProv.userPoints;
     final levelTitle = habitProv.currentAssistant.levelTitle.isNotEmpty
@@ -193,13 +194,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildMenuItem(
                 icon: Icons.help_outline_rounded,
                 title: 'Pusat Bantuan & FAQ',
-                onTap: () => _showHelpAndFaqSheet(context),
+                onTap: () => _open(context, const HelpCenterScreen()),
+              ),
+              const Divider(height: 1, indent: 56, color: Color(0xFFF0F2EB)),
+              _buildMenuItem(
+                icon: Icons.groups_rounded,
+                title: 'Fitur Komunitas',
+                onTap: () => _open(context, const CommunityGuideScreen()),
               ),
               const Divider(height: 1, indent: 56, color: Color(0xFFF0F2EB)),
               _buildMenuItem(
                 icon: Icons.info_outline_rounded,
                 title: 'Tentang Muslim Habit',
-                onTap: () => _showAboutAppSheet(context),
+                onTap: () => _open(context, const AboutAppScreen()),
               ),
             ]),
             const SizedBox(height: 24),
@@ -346,9 +353,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     border: Border.all(color: const Color(0xFFF7F6EE), width: 2),
                   ),
                   child: const Icon(
-                    Icons.add,
+                    Icons.edit_rounded,
                     color: Colors.white,
-                    size: 15,
+                    size: 13,
                   ),
                 ),
               ),
@@ -405,6 +412,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ],
     );
+  }
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   // ==========================================
@@ -541,6 +552,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showEditProfileDialog(BuildContext context, HabitProvider habitProv) {
     final nameCtrl = TextEditingController(text: habitProv.userName);
     final emailCtrl = TextEditingController(text: _userEmail);
+    final isSignedIn = FirebaseGuard.currentUser != null;
 
     showModalBottomSheet(
       context: context,
@@ -593,9 +605,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: emailCtrl,
+                // Email akun tidak bisa diganti dari sini: itu alamat masuk
+                // akun Firebase, bukan sekadar teks profil.
+                readOnly: isSignedIn,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: 'Alamat Email',
+                  helperText: isSignedIn ? 'Email akun dipakai untuk masuk dan tidak dapat diubah di sini' : null,
+                  helperMaxLines: 2,
                   filled: true,
                   fillColor: const Color(0xFFF7F6EE),
                   border: OutlineInputBorder(
@@ -612,10 +629,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onPressed: () {
                     final newName = nameCtrl.text.trim();
                     final newEmail = emailCtrl.text.trim();
-                    if (newName.isNotEmpty) {
-                      habitProv.setUserName(newName);
+                    if (newName.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Nama tidak boleh kosong')),
+                      );
+                      return;
                     }
-                    if (newEmail.isNotEmpty) {
+                    habitProv.setUserName(newName);
+                    // Nama juga dipakai di akun & Komunitas.
+                    AuthService().updateDisplayName(newName).catchError((_) {});
+                    try {
+                      context.read<CommunityProvider>().updateDisplayName(newName);
+                    } catch (_) {}
+                    if (!isSignedIn && newEmail.isNotEmpty) {
                       setState(() {
                         _userEmail = newEmail;
                       });
@@ -694,127 +720,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 title: Text('Ubah Kata Sandi', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600)),
                 subtitle: Text('Ganti password akun Anda', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () {
+                onTap: () async {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Tautan reset kata sandi telah dikirim ke email')),
-                  );
+                  final messenger = ScaffoldMessenger.of(context);
+                  final auth = AuthService();
+                  final email = FirebaseGuard.currentUser?.email ?? '';
+                  String message;
+                  if (FirebaseGuard.currentUser == null || email.isEmpty) {
+                    message = 'Masuk ke akun terlebih dahulu untuk mengubah kata sandi.';
+                  } else if (!auth.hasPasswordLogin) {
+                    message = 'Akun ini masuk dengan Google, jadi kata sandinya diatur di akun Google Anda.';
+                  } else {
+                    try {
+                      await auth.sendPasswordResetEmail(email);
+                      message = 'Tautan ubah kata sandi telah dikirim ke $email';
+                    } catch (_) {
+                      message = 'Gagal mengirim email. Periksa koneksi internet lalu coba lagi.';
+                    }
+                  }
+                  messenger.showSnackBar(SnackBar(content: Text(message)));
                 },
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.security_rounded, color: Color(0xFF518427)),
                 title: Text('Privasi Data & Akun', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600)),
-                subtitle: Text('Data ibadah Anda tersimpan secara lokal dan aman', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
+                subtitle: Text('Data tersimpan di HP dan dicadangkan ke akun Anda', style: GoogleFonts.plusJakartaSans(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.pop(ctx);
+                  _open(context, const AboutAppScreen());
                 },
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  // 3. Setting Chatbot
-  void _showChatbotSettingsSheet(BuildContext context) {
-    String currentTone = 'Ramah & Islami';
-    try {
-      currentTone = context.read<StorageService>().getChatbotTone();
-    } catch (_) {}
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Setting Chatbot Nunu',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF2E5714),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Pilih gaya respon percakapan asisten Nunu Anda:',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF75856B)),
-                  ),
-                  const SizedBox(height: 14),
-                  RadioListTile<String>(
-                    activeColor: const Color(0xFF518427),
-                    title: Text('Ramah & Islami (Rekomendasi)', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600)),
-                    value: 'Ramah & Islami',
-                    groupValue: currentTone,
-                    onChanged: (val) {
-                      if (val != null) {
-                        setSheetState(() => currentTone = val);
-                        try {
-                          context.read<StorageService>().setChatbotTone(val);
-                        } catch (_) {}
-                      }
-                    },
-                  ),
-                  RadioListTile<String>(
-                    activeColor: const Color(0xFF518427),
-                    title: Text('Formal & Penuh Hikmah', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600)),
-                    value: 'Formal & Penuh Hikmah',
-                    groupValue: currentTone,
-                    onChanged: (val) {
-                      if (val != null) {
-                        setSheetState(() => currentTone = val);
-                        try {
-                          context.read<StorageService>().setChatbotTone(val);
-                        } catch (_) {}
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const ChatbotScreen()),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF518427),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Text('Buka Chatbot Sekarang', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
         );
       },
     );
@@ -977,7 +916,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         activeColor: const Color(0xFF518427),
                         contentPadding: EdgeInsets.zero,
                         title: Text('Aktifkan Notifikasi Pengingat', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700)),
-                        subtitle: Text('Kirim alarm waktu sholat & habit harian', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: const Color(0xFF75856B))),
+                        subtitle: Text('Pengingat habit harian. Adzan & alarm salat diatur di menu Salat.', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: const Color(0xFF75856B))),
                         value: isEnabled,
                         onChanged: (val) {
                           setSheetState(() => isEnabled = val);
@@ -1150,125 +1089,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             );
           },
-        );
-      },
-    );
-  }
-
-  // 6. Bantuan & FAQ
-  void _showHelpAndFaqSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Pusat Bantuan & FAQ',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF2E5714),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ListView(
-                  children: [
-                    _buildFaqItem(
-                      'Bagaimana cara menambah target habit baru?',
-                      'Masuk ke menu Habbit lalu tekan tombol "+" atau "EditJadwal" untuk memilih ibadah yang ingin ditargetkan.',
-                    ),
-                    _buildFaqItem(
-                      'Bagaimana streak dihitung?',
-                      'Streak bertambah setiap hari ketika Anda mencentang dan menyelesaikan target ibadah harian.',
-                    ),
-                    _buildFaqItem(
-                      'Apakah aplikasi dapat berjalan secara offline?',
-                      'Ya, jadwal ibadah, checklist kebiasaan, dan Al-Qur\'an lokal dapat diakses tanpa koneksi internet.',
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildFaqItem(String q, String a) {
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text(q, style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700, color: const Color(0xFF1E3710))),
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(a, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: const Color(0xFF556050))),
-        ),
-      ],
-    );
-  }
-
-  // 7. Tentang Muslim Habit
-  void _showAboutAppSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF518427),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.mosque_rounded, color: Colors.white, size: 28),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Muslim Habit',
-                style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFF2E5714)),
-              ),
-              Text(
-                'Versi 1.0.0 (Build 2026)',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: const Color(0xFF75856B)),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Aplikasi pendamping ibadah, pembangun kebiasaan Islami, Al-Qur\'an digital, dan komunitas kebaikan.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: const Color(0xFF334B22)),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
         );
       },
     );

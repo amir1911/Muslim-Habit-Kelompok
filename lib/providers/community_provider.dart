@@ -54,6 +54,11 @@ class CommunityProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> updateDisplayName(String name) async {
+    await _service.updateDisplayName(name);
+    notifyListeners();
+  }
+
   Future<void> refreshAll() async {
     _friends = await _service.getFriends();
     _allCommunities = await _service.getAllCommunities();

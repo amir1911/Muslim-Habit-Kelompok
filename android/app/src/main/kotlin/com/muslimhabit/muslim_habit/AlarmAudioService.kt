@@ -11,6 +11,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -29,7 +31,13 @@ class AlarmAudioService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"
         const val EXTRA_SOUND_NAME = "sound_name"
+
+        /** Alarm yang tidak dimatikan berhenti sendiri setelah 2 menit. */
+        private const val ALARM_AUTO_STOP_MS = 2 * 60 * 1000L
     }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoStop = Runnable { stopPlaybackAndKeepNotification(stoppedByUser = false) }
 
     private var mediaPlayer: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -110,6 +118,8 @@ class AlarmAudioService : Service() {
                 prepare()
                 start()
             }
+            handler.removeCallbacks(autoStop)
+            if (alarmType == "alarm") handler.postDelayed(autoStop, ALARM_AUTO_STOP_MS)
         } catch (e: Exception) {
             e.printStackTrace()
             stopPlaybackAndKeepNotification(stoppedByUser = false)
@@ -117,6 +127,7 @@ class AlarmAudioService : Service() {
     }
 
     private fun stopPlaybackAndKeepNotification(stoppedByUser: Boolean) {
+        handler.removeCallbacks(autoStop)
         releaseMediaPlayer()
         releaseWakeLock()
 
@@ -165,6 +176,7 @@ class AlarmAudioService : Service() {
     }
 
     private fun handleSnooze() {
+        handler.removeCallbacks(autoStop)
         releaseMediaPlayer()
         releaseWakeLock()
 
@@ -336,6 +348,7 @@ class AlarmAudioService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(autoStop)
         releaseMediaPlayer()
         releaseWakeLock()
         super.onDestroy()

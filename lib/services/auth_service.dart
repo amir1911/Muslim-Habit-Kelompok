@@ -63,6 +63,17 @@ class AuthService {
     }
   }
 
+  /// Akun dibuat dengan email & kata sandi (bukan hanya Google).
+  bool get hasPasswordLogin =>
+      _auth.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false;
+
+  /// Simpan nama tampilan ke akun Firebase.
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null || name.trim().isEmpty) return;
+    await user.updateDisplayName(name.trim());
+  }
+
   // ─── RESET PASSWORD ───
   Future<void> sendPasswordResetEmail(String email) async {
     try {

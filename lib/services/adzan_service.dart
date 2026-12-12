@@ -43,6 +43,11 @@ class AdzanService extends ChangeNotifier {
   String? _currentPrayerKey;
   String? _lastCheckedMinute;
   Timer? _minuteTicker;
+
+  /// Salat yang adzannya sudah dijadwalkan lewat AlarmManager native. Adzan
+  /// itu tetap berbunyi saat aplikasi terbuka, jadi pemutar di aplikasi tidak
+  /// boleh ikut memutar (penyebab adzan terdengar dua kali).
+  final Set<String> _nativeAdzanKeys = {};
   PrayerSchedule? _lastSchedule;
   StorageService? _storageService;
 
@@ -225,6 +230,9 @@ class AdzanService extends ChangeNotifier {
         // Cek apakah adzan untuk sholat ini diaktifkan
         final prayerEnabled = _storageService!.getAdzanPrayerEnabled(key);
         if (!prayerEnabled) continue;
+
+        // Adzan sudah diputar oleh alarm native.
+        if (_nativeAdzanKeys.contains(key)) continue;
 
         // Cek apakah sudah pernah diputar hari ini
         final lastPlayed = _storageService!.getAdzanLastPlayed(todayKey, key);
@@ -456,7 +464,9 @@ class AdzanService extends ChangeNotifier {
                 'prayerKey': '${key}_custom',
                 'title': 'Alarm Salat $name ⏰',
                 'body': 'Pengingat alarm salat $name (${alarmModel.customTime}).',
-                'soundName': isSubuh ? 'adzan_shubuh' : 'adzan',
+                // Nada alarm, bukan adzan: alarm bisa berbunyi sebelum
+                // waktu salat, dan adzan hanya pada waktunya.
+                'soundName': alarmModel.ringtone,
                 'triggerAtMillis': customDate.millisecondsSinceEpoch,
                 'dateKey': customDateKey,
               });
@@ -492,6 +502,7 @@ class AdzanService extends ChangeNotifier {
         'triggerAtMillis': scheduledDate.millisecondsSinceEpoch,
         'dateKey': dateKey,
       });
+      _nativeAdzanKeys.add(prayerKey);
       return;
     } catch (e) {
       debugPrint('[AdzanService] Native schedule failed, using zonedSchedule fallback: $e');
@@ -597,10 +608,13 @@ class AdzanService extends ChangeNotifier {
 
   /// Batalkan seluruh jadwal adzan & alarm kustom salat
   Future<void> cancelAllAlarms() async {
+    _nativeAdzanKeys.clear();
     final ids = [
       201, 202, 203, 204, 205,
       701, 702, 703, 704, 705,
       1201, 1202, 1203, 1204, 1205,
+      // Alarm yang sedang ditunda (snooze) ikut dibatalkan.
+      50701, 50702, 50703, 50704, 50705,
     ];
     for (final id in ids) {
       try {

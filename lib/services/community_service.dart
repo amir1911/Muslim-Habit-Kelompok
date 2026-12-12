@@ -64,6 +64,27 @@ class CommunityService {
     }
   }
 
+  /// Ganti nama tampilan di Komunitas (profil lokal + profil publik).
+  Future<void> updateDisplayName(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final p = currentUserProfile;
+    _currentUserProfile = UserProfileModel(
+      userId: p.userId,
+      username: trimmed.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+      displayName: trimmed,
+      photoUrl: p.photoUrl,
+      bio: p.bio,
+      phoneOrEmail: p.phoneOrEmail,
+      isOnline: p.isOnline,
+      lastActive: DateTime.now(),
+      createdAt: p.createdAt,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefKeyUserProfile, jsonEncode(_currentUserProfile!.toJson()));
+    await syncPublicProfile();
+  }
+
   /// Nama & foto anggota komunitas dari profil publik mereka.
   Future<List<UserProfileModel>> getCommunityMembers(CommunityModel community) async {
     if (!_cloudReady || _uid == null) return [];
