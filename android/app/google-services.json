@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "124725735669-5es22mn4o2sf8trp1ab03q67u7542pbt.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.muslimhabit.muslim_habit",
+            "certificate_hash": "c9cc1d4ac6d54aecc61f636dcfa5480fbcff589b"
+          }
+        },
+        {
           "client_id": "124725735669-8pbscevge4fl8lnahqgg022gj0r3vg11.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
