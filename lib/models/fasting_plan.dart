@@ -210,7 +210,7 @@ class FastingAlarmConfig {
     this.sahurAlarmEnabled = true,
     this.sahurHour = 3,
     this.sahurMinute = 30,
-    this.sahurRingtone = 'Adzan Makkah',
+    this.sahurRingtone = 'Bedug Sahur',
     this.snoozeDurationMinutes = 5,
     this.imsakWarningEnabled = true,
     this.iftarAlarmEnabled = true,
@@ -273,15 +273,66 @@ class FastingAlarmConfig {
       sahurAlarmEnabled: json['sahurAlarmEnabled'] as bool? ?? true,
       sahurHour: json['sahurHour'] as int? ?? 3,
       sahurMinute: json['sahurMinute'] as int? ?? 30,
-      sahurRingtone: json['sahurRingtone'] as String? ?? 'Adzan Makkah',
+      sahurRingtone: FastingRingtones.normalize(
+          json['sahurRingtone'] as String? ?? '', isSahur: true),
       snoozeDurationMinutes: json['snoozeDurationMinutes'] as int? ?? 5,
       imsakWarningEnabled: json['imsakWarningEnabled'] as bool? ?? true,
       iftarAlarmEnabled: json['iftarAlarmEnabled'] as bool? ?? true,
-      iftarRingtone: json['iftarRingtone'] as String? ?? 'Bedug & Adzan',
+      iftarRingtone: FastingRingtones.normalize(
+          json['iftarRingtone'] as String? ?? '', isSahur: false),
       iftarPreparationReminder:
           json['iftarPreparationReminder'] as bool? ?? true,
       iftarPreparationMinutes: json['iftarPreparationMinutes'] as int? ?? 15,
       applyToAllFastingDays: json['applyToAllFastingDays'] as bool? ?? true,
     );
+  }
+}
+
+/// Satu pilihan nada alarm puasa.
+class FastingRingtone {
+  final String title;
+  final String rawName; // nama file di android/app/src/main/res/raw
+  final String extension;
+  final String description;
+
+  const FastingRingtone(this.title, this.rawName, this.extension, this.description);
+
+  String get assetPath => 'assets/audio/$rawName.$extension';
+}
+
+/// Pilihan nada alarm sahur & berbuka.
+class FastingRingtones {
+  /// Nada sahur. Tanpa adzan: sahur berbunyi sebelum Subuh, jadi adzan di
+  /// jam itu bisa disangka sudah masuk waktu Subuh.
+  static const List<FastingRingtone> sahur = [
+    FastingRingtone('Bedug Sahur', 'bedug', 'wav', 'Tabuhan bedug yang makin cepat, khas membangunkan sahur'),
+    FastingRingtone('Kentongan Sahur', 'kentongan_sahur', 'wav', 'Irama kentongan & bedug ala patroli sahur'),
+    FastingRingtone('Nada Lembut', 'nada_lembut', 'wav', 'Denting marimba lembut untuk bangun perlahan'),
+    FastingRingtone('Bel Tradisional', 'bel_tradisional', 'wav', 'Dentang bel tangan yang jernih'),
+    FastingRingtone('Genta Islami', 'genta_islami', 'wav', 'Genta bernuansa maqam Hijaz yang khidmat'),
+  ];
+
+  /// Nada berbuka (berbunyi tepat saat Maghrib, jadi adzan sesuai waktunya).
+  static const List<FastingRingtone> iftar = [
+    FastingRingtone('Bedug & Adzan', 'bedug_adzan', 'mp3', 'Tabuhan bedug Maghrib, disusul adzan'),
+    FastingRingtone('Adzan Maghrib', 'adzan', 'mp3', 'Adzan penanda waktu berbuka puasa'),
+    FastingRingtone('Bedug Berbuka', 'bedug', 'wav', 'Tabuhan bedug tanpa adzan'),
+    FastingRingtone('Genta Islami', 'genta_islami', 'wav', 'Genta resonan khidmat penyejuk hati'),
+  ];
+
+  static FastingRingtone find(String name) {
+    final key = name.trim().toLowerCase();
+    for (final r in [...sahur, ...iftar]) {
+      if (r.title.toLowerCase() == key) return r;
+    }
+    return iftar.first;
+  }
+
+  /// Nama nada yang valid untuk sahur/berbuka; pilihan lama yang sudah tidak
+  /// ada (mis. "Adzan Makkah" untuk sahur) diganti nada bawaan.
+  static String normalize(String name, {required bool isSahur}) {
+    final list = isSahur ? sahur : iftar;
+    final key = name.trim().toLowerCase();
+    return list.firstWhere((r) => r.title.toLowerCase() == key, orElse: () => list.first).title;
   }
 }

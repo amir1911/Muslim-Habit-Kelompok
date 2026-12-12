@@ -107,7 +107,8 @@ class AlarmAudioService : Service() {
                         .build()
                 )
                 setDataSource(applicationContext, uri)
-                isLooping = (alarmType == "alarm")
+                // Nada alarm diulang; suara yang berisi adzan cukup sekali.
+                isLooping = (alarmType == "alarm" && !soundName.contains("adzan"))
                 setOnCompletionListener {
                     stopPlaybackAndKeepNotification(stoppedByUser = false)
                 }
@@ -291,6 +292,8 @@ class AlarmAudioService : Service() {
             "nada_lembut" -> R.raw.nada_lembut
             "bel_tradisional" -> R.raw.bel_tradisional
             "genta_islami" -> R.raw.genta_islami
+            "kentongan_sahur" -> R.raw.kentongan_sahur
+            "bedug_adzan" -> R.raw.bedug_adzan
             else -> R.raw.adzan
         }
         return candidate

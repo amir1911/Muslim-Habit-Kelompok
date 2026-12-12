@@ -358,47 +358,13 @@ class FastingAlarmService {
     } catch (_) {}
   }
 
-  static String _getRawSoundName(String ringtoneName) {
-    switch (ringtoneName.trim().toLowerCase()) {
-      case 'adzan madinah':
-        return 'adzan_shubuh';
-      case 'nada lembut':
-        return 'nada_lembut';
-      case 'bel tradisional':
-        return 'bel_tradisional';
-      case 'bedug sahur':
-        return 'bedug';
-      case 'genta islami':
-        return 'genta_islami';
-      case 'adzan makkah':
-      case 'adzan maghrib':
-      case 'bedug & adzan':
-      default:
-        return 'adzan';
-    }
-  }
+  static const List<FastingRingtone> sahurRingtones = FastingRingtones.sahur;
+  static const List<FastingRingtone> iftarRingtones = FastingRingtones.iftar;
 
-  /// Mapping nama nada dering ke path asset audio
-  static String getRingtoneAsset(String ringtoneName) {
-    switch (ringtoneName.trim().toLowerCase()) {
-      case 'adzan makkah':
-      case 'adzan maghrib':
-      case 'bedug & adzan':
-        return 'assets/audio/adzan.mp3';
-      case 'adzan madinah':
-        return 'assets/audio/adzan_shubuh.mp3';
-      case 'nada lembut':
-        return 'assets/audio/nada_lembut.wav';
-      case 'bel tradisional':
-        return 'assets/audio/bel_tradisional.wav';
-      case 'bedug sahur':
-        return 'assets/audio/bedug.wav';
-      case 'genta islami':
-        return 'assets/audio/genta_islami.wav';
-      default:
-        return 'assets/audio/adzan.mp3';
-    }
-  }
+  static String _getRawSoundName(String ringtoneName) => FastingRingtones.find(ringtoneName).rawName;
+
+  /// Path asset audio untuk pratinjau, sama persis dengan suara alarmnya.
+  static String getRingtoneAsset(String ringtoneName) => FastingRingtones.find(ringtoneName).assetPath;
 
   /// Memutar nada alarm berulang (looping) sesuai nama nada dering yang dipilih
   Future<void> playAlarmSound(String ringtoneName) async {
@@ -413,7 +379,9 @@ class FastingAlarmService {
         debugPrint('[FastingAlarmService] Fallback ke adzan.mp3 karena asset gagal di-load: $assetErr');
         await _ringtonePlayer.setAsset('assets/audio/adzan.mp3');
       }
-      await _ringtonePlayer.setLoopMode(LoopMode.one);
+      // Suara yang berisi adzan diputar sekali, nada alarm diulang.
+      await _ringtonePlayer.setLoopMode(
+          assetPath.contains('adzan') ? LoopMode.off : LoopMode.one);
       await _ringtonePlayer.play();
     } catch (e) {
       debugPrint('[FastingAlarmService] Error playing alarm sound ($ringtoneName): $e');
