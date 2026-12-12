@@ -70,6 +70,7 @@ dev_dependencies:
   # Pengganti plugin native untuk unit test (lihat test/helpers/fake_platforms.dart)
   flutter_local_notifications_platform_interface: ^8.0.0
   just_audio_platform_interface: ^4.6.0
+  fake_cloud_firestore: ^3.1.0
 
 flutter_launcher_icons:
   android: true

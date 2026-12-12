@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/habit_provider.dart';
 import '../../services/auth_service.dart';
+import '../../services/backup_service.dart';
 import '../../core/widgets/custom_back_button.dart';
 import '../../services/storage_service.dart';
 import '../auth/auth_screen.dart';
@@ -1296,8 +1297,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
-                final authService = AuthService();
-                await authService.signOut();
+                final messenger = ScaffoldMessenger.of(context);
+
+                // Cadangkan data ke akun dulu, agar bisa dipulihkan saat masuk
+                // lagi atau dari perangkat lain.
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Menyimpan data ke akun Anda...'),
+                    duration: Duration(seconds: 20),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                final backedUp = await BackupService().backupBeforeSignOut();
+                messenger.hideCurrentSnackBar();
+                if (!backedUp && context.mounted) {
+                  final keepGoing = await showDialog<bool>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Data belum tersimpan'),
+                      content: const Text(
+                        'Data terbaru belum bisa dicadangkan (periksa koneksi internet). '
+                        'Data tetap ada di perangkat ini, tetapi tidak akan ikut bila Anda '
+                        'masuk dari perangkat lain. Tetap keluar?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx, false),
+                          child: const Text('Batal'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx, true),
+                          child: const Text('Tetap Keluar'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (keepGoing != true) return;
+                }
+
+                await AuthService().signOut();
 
                 if (context.mounted) {
                   Navigator.of(context).pushAndRemoveUntil(

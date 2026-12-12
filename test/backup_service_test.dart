@@ -113,4 +113,50 @@ void main() {
       );
     });
   });
+
+  group('Data lokal per akun', () {
+    Future<SharedPreferences> seed(Map<String, Object> values) async {
+      SharedPreferences.setMockInitialValues(values);
+      return SharedPreferences.getInstance();
+    }
+
+    test('Akun lain masuk di perangkat yang sama: data akun sebelumnya dihapus', () async {
+      final prefs = await seed({
+        'backup_local_data_owner_uid': 'akun_a',
+        'user_points': 500,
+        'user_display_name': 'Akun A',
+        'completed_habits_2026-12-12': <String>['subuh'],
+        'cached_all_surahs_list': '[]',
+      });
+
+      await BackupService().prepareLocalDataForUser('akun_b');
+
+      expect(prefs.getInt('user_points'), isNull);
+      expect(prefs.getString('user_display_name'), isNull);
+      expect(prefs.getStringList('completed_habits_2026-12-12'), isNull);
+      // Cache umum (bukan data pengguna) tetap ada.
+      expect(prefs.getString('cached_all_surahs_list'), '[]');
+      expect(prefs.getString('backup_local_data_owner_uid'), 'akun_b');
+    });
+
+    test('Akun yang sama masuk lagi: data tidak disentuh', () async {
+      final prefs = await seed({
+        'backup_local_data_owner_uid': 'akun_a',
+        'user_points': 500,
+      });
+
+      await BackupService().prepareLocalDataForUser('akun_a');
+
+      expect(prefs.getInt('user_points'), 500);
+    });
+
+    test('Perangkat belum punya pemilik: data sebelum login dipertahankan', () async {
+      final prefs = await seed({'user_points': 320});
+
+      await BackupService().prepareLocalDataForUser('akun_baru');
+
+      expect(prefs.getInt('user_points'), 320);
+      expect(prefs.getString('backup_local_data_owner_uid'), 'akun_baru');
+    });
+  });
 }

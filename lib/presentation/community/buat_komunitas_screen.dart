@@ -46,7 +46,7 @@ class _BuatKomunitasScreenState extends State<BuatKomunitasScreen> {
     setState(() => _isLoading = true);
 
     final provider = context.read<CommunityProvider>();
-    await provider.createCommunity(
+    final error = await provider.createCommunity(
       name: _nameCtrl.text.trim(),
       description: _descCtrl.text.trim(),
       category: _selectedCategory,
@@ -56,7 +56,15 @@ class _BuatKomunitasScreenState extends State<BuatKomunitasScreen> {
           : 'Menjaga adab ukhuwah Islami dan saling menghormati.',
     );
 
+    if (!mounted) return;
     setState(() => _isLoading = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: const Color(0xFFD32F2F)),
+      );
+      return;
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

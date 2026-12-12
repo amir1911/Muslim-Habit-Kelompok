@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/community/user_profile_model.dart';
 import '../models/community/community_model.dart';
@@ -95,22 +96,50 @@ class CommunityProvider extends ChangeNotifier {
     }).toList();
   }
 
+  /// Jalankan aksi tulis ke Firestore. Mengembalikan pesan error yang bisa
+  /// ditampilkan, atau `null` bila berhasil.
+  Future<String?> _runWrite(Future<void> Function() action) async {
+    try {
+      await action();
+      return null;
+    } on StateError catch (e) {
+      return e.message;
+    } on FirebaseException catch (e) {
+      debugPrint('[CommunityProvider] ${e.code}: ${e.message}');
+      switch (e.code) {
+        case 'permission-denied':
+          return 'Akses ditolak server. Pastikan aturan Firestore komunitas sudah dipasang.';
+        case 'unavailable':
+          return 'Tidak ada koneksi internet. Coba lagi nanti.';
+        default:
+          return 'Gagal menyimpan ke server (${e.code}).';
+      }
+    } catch (e) {
+      debugPrint('[CommunityProvider] $e');
+      return 'Terjadi kesalahan. Silakan coba lagi.';
+    }
+  }
+
+  Future<void> _reloadCommunities() async {
+    _allCommunities = await _service.getAllCommunities();
+    _joinedCommunities = await _service.getJoinedCommunities();
+    notifyListeners();
+  }
+
   // ── Komunitas ──
-  Future<void> joinCommunity(String communityId) async {
-    await _service.joinCommunity(communityId);
-    _allCommunities = await _service.getAllCommunities();
-    _joinedCommunities = await _service.getJoinedCommunities();
-    notifyListeners();
+  Future<String?> joinCommunity(String communityId) async {
+    final error = await _runWrite(() => _service.joinCommunity(communityId));
+    await _reloadCommunities();
+    return error;
   }
 
-  Future<void> leaveCommunity(String communityId) async {
-    await _service.leaveCommunity(communityId);
-    _allCommunities = await _service.getAllCommunities();
-    _joinedCommunities = await _service.getJoinedCommunities();
-    notifyListeners();
+  Future<String?> leaveCommunity(String communityId) async {
+    final error = await _runWrite(() => _service.leaveCommunity(communityId));
+    await _reloadCommunities();
+    return error;
   }
 
-  Future<void> createCommunity({
+  Future<String?> createCommunity({
     required String name,
     required String description,
     required String category,
@@ -134,8 +163,9 @@ class CommunityProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    await _service.createCommunity(newComm);
+    final error = await _runWrite(() => _service.createCommunity(newComm));
     await refreshAll();
+    return error;
   }
 
   List<CommunityModel> searchCommunities(String query, {String? category}) {
@@ -152,6 +182,9 @@ class CommunityProvider extends ChangeNotifier {
     return list;
   }
 
+  Future<List<UserProfileModel>> getCommunityMembers(CommunityModel community) =>
+      _service.getCommunityMembers(community);
+
   // ── Postingan Komunitas ──
   Future<List<CommunityPostModel>> getPostsForCommunity(String communityId) async {
     final posts = await _service.getPostsForCommunity(communityId);
@@ -159,7 +192,7 @@ class CommunityProvider extends ChangeNotifier {
     return posts;
   }
 
-  Future<void> createPost({
+  Future<String?> createPost({
     required String communityId,
     required String content,
     String imageUrl = '',
@@ -177,22 +210,24 @@ class CommunityProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    await _service.addPost(newPost);
+    final error = await _runWrite(() => _service.addPost(newPost));
     await getPostsForCommunity(communityId);
     notifyListeners();
+    return error;
   }
 
-  Future<void> toggleLikePost(String communityId, String postId) async {
-    await _service.toggleLikePost(postId);
+  Future<String?> toggleLikePost(String communityId, String postId) async {
+    final error = await _runWrite(() => _service.toggleLikePost(postId));
     await getPostsForCommunity(communityId);
     notifyListeners();
+    return error;
   }
 
   Future<List<CommunityCommentModel>> getCommentsForPost(String postId) async {
     return await _service.getCommentsForPost(postId);
   }
 
-  Future<void> addComment({
+  Future<String?> addComment({
     required String communityId,
     required String postId,
     required String content,
@@ -207,9 +242,10 @@ class CommunityProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
 
-    await _service.addComment(comment);
+    final error = await _runWrite(() => _service.addComment(comment));
     await getPostsForCommunity(communityId);
     notifyListeners();
+    return error;
   }
 
   // ── Chat Realtime ──

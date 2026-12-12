@@ -732,13 +732,7 @@ class BackupService extends ChangeNotifier with WidgetsBindingObserver {
       await prefs.setBool(_keyPendingSync, false);
 
       // Muat ulang seluruh Provider & Service yang terdaftar
-      for (final cb in List.of(_reloadCallbacks)) {
-        try {
-          await cb();
-        } catch (e) {
-          debugPrint('[BackupService] Reload callback error: $e');
-        }
-      }
+      await _runReloadCallbacks();
 
       _isRestoring = false;
       notifyListeners();
@@ -760,6 +754,86 @@ class BackupService extends ChangeNotifier with WidgetsBindingObserver {
       _isRestoring = false;
       notifyListeners();
       return BackupOperationResult(success: false, message: _lastError!);
+    }
+  }
+
+  // ─── DATA PER AKUN ───
+
+  /// UID akun pemilik data lokal saat ini (prefix 'backup_' tidak ikut dicadangkan).
+  static const String _keyLocalDataOwnerUid = 'backup_local_data_owner_uid';
+
+  /// Dipanggil setelah login berhasil, agar data di perangkat milik akun ini.
+  ///
+  /// - Akun yang sama login lagi: data lokal dipakai apa adanya.
+  /// - Perangkat belum punya pemilik (instal baru / data dari sebelum login):
+  ///   data lokal dipertahankan dan dilengkapi dari backup cloud akun ini.
+  /// - Akun lain login di perangkat yang sama: data akun sebelumnya dihapus
+  ///   dari perangkat (sudah dicadangkan saat logout), lalu data akun ini
+  ///   dipulihkan dari cloud. Akun baru mulai dari data kosong.
+  Future<void> prepareLocalDataForUser(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    final owner = prefs.getString(_keyLocalDataOwnerUid) ?? '';
+    if (owner == uid) return;
+
+    final switchingAccount = owner.isNotEmpty;
+    if (switchingAccount) {
+      await clearLocalUserData();
+    }
+    await prefs.setString(_keyLocalDataOwnerUid, uid);
+
+    BackupOperationResult? result;
+    try {
+      result = await restoreFromCloud(overwriteLocal: switchingAccount)
+          .timeout(const Duration(seconds: 20));
+    } catch (e) {
+      debugPrint('[BackupService] Restore saat login gagal: $e');
+    }
+    // Restore yang berhasil sudah memuat ulang semua Provider.
+    if (switchingAccount && !(result?.success ?? false)) {
+      await _runReloadCallbacks();
+    }
+  }
+
+  /// Hapus data pengguna (semua key yang ikut backup) dari perangkat.
+  Future<void> clearLocalUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().toList()) {
+      if (categorizeKey(key) != null || key.startsWith(_keyHashPrefix)) {
+        await prefs.remove(key);
+      }
+    }
+    _lastBackupAt = null;
+    _lastBackupBytes = 0;
+    _lastBackupKeys = 0;
+    _hasPendingSync = false;
+    await prefs.remove(_keyLastBackupAtIso);
+    await prefs.remove(_keyLastBackupBytes);
+    await prefs.remove(_keyLastBackupKeys);
+    await prefs.setBool(_keyPendingSync, false);
+    notifyListeners();
+  }
+
+  /// Cadangkan data sebelum logout. Mengembalikan `false` bila gagal
+  /// (misalnya offline), agar pengguna bisa diberi tahu.
+  Future<bool> backupBeforeSignOut() async {
+    if (!isLoggedIn) return true;
+    try {
+      final result = await backupNow(force: true, silent: true)
+          .timeout(const Duration(seconds: 20));
+      return result.success;
+    } catch (e) {
+      debugPrint('[BackupService] Backup sebelum logout gagal: $e');
+      return false;
+    }
+  }
+
+  Future<void> _runReloadCallbacks() async {
+    for (final cb in List.of(_reloadCallbacks)) {
+      try {
+        await cb();
+      } catch (e) {
+        debugPrint('[BackupService] Reload callback error: $e');
+      }
     }
   }
 

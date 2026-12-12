@@ -267,12 +267,14 @@ class _TemukanKomunitasScreenState extends State<TemukanKomunitasScreen> {
                 ),
               )
             : ElevatedButton(
-                onPressed: () {
-                  provider.joinCommunity(comm.communityId);
-                  ScaffoldMessenger.of(context).showSnackBar(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await provider.joinCommunity(comm.communityId);
+                  messenger.showSnackBar(
                     SnackBar(
-                      content: Text('Berhasil bergabung ke "${comm.name}"! 🌿'),
-                      backgroundColor: const Color(0xFF518427),
+                      content: Text(error ?? 'Berhasil bergabung ke "${comm.name}"! 🌿'),
+                      backgroundColor:
+                          error == null ? const Color(0xFF518427) : const Color(0xFFD32F2F),
                     ),
                   );
                 },

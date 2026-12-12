@@ -11,11 +11,88 @@ import '../models/community/chat_message_model.dart';
 import '../models/community/community_notification_model.dart';
 
 class CommunityService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  /// [firestore] dan [currentUid] bisa diganti untuk test.
+  CommunityService({FirebaseFirestore? firestore, String? Function()? currentUid})
+      : _firestoreOverride = firestore,
+        _uidOverride = currentUid;
+
+  final FirebaseFirestore? _firestoreOverride;
+  final String? Function()? _uidOverride;
+
+  FirebaseFirestore get _db => _firestoreOverride ?? FirebaseFirestore.instance;
+  String? get _uid => _uidOverride != null ? _uidOverride() : FirebaseGuard.currentUid;
+  bool get _cloudReady => _firestoreOverride != null || FirebaseGuard.isReady;
+
+  // Koleksi Firestore bersama untuk fitur komunitas
+  static const String communitiesCollection = 'communities';
+  static const String postsCollection = 'community_posts';
+  static const String commentsCollection = 'community_comments';
+  static const String publicProfilesCollection = 'public_profiles';
+
+  CollectionReference<Map<String, dynamic>> get _communities =>
+      _db.collection(communitiesCollection);
+  CollectionReference<Map<String, dynamic>> get _posts => _db.collection(postsCollection);
+  CollectionReference<Map<String, dynamic>> get _comments => _db.collection(commentsCollection);
+
+  CollectionReference<Map<String, dynamic>> get _publicProfiles =>
+      _db.collection(publicProfilesCollection);
+
+  /// Simpan nama & foto pengguna ke profil publik, agar anggota lain bisa
+  /// melihat siapa yang ada di komunitas. Email/telepon tidak ikut.
+  Future<void> syncPublicProfile() async {
+    final uid = _uid;
+    if (uid == null || !_cloudReady) return;
+    final profile = currentUserProfile;
+    try {
+      await _publicProfiles.doc(uid).set({
+        'userId': uid,
+        'displayName': profile.displayName,
+        'photoUrl': profile.photoUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('[CommunityService] Gagal menyimpan profil publik: $e');
+    }
+  }
+
+  /// Nama & foto anggota komunitas dari profil publik mereka.
+  Future<List<UserProfileModel>> getCommunityMembers(CommunityModel community) async {
+    if (!_cloudReady || _uid == null) return [];
+    final members = <UserProfileModel>[];
+    for (final uid in community.memberIds) {
+      try {
+        final doc = await _publicProfiles.doc(uid).get();
+        final data = doc.data() ?? const <String, dynamic>{};
+        members.add(UserProfileModel(
+          userId: uid,
+          username: (data['displayName'] as String? ?? 'pengguna').toLowerCase(),
+          displayName: data['displayName'] as String? ?? 'Pengguna Muslim Habit',
+          photoUrl: data['photoUrl'] as String? ?? '',
+          bio: '',
+          phoneOrEmail: '',
+          isOnline: false,
+          lastActive: DateTime.now(),
+        ));
+      } catch (e) {
+        debugPrint('[CommunityService] Gagal memuat anggota $uid: $e');
+      }
+    }
+    // Admin selalu di urutan pertama.
+    members.sort((a, b) => (b.userId == community.adminId ? 1 : 0)
+        .compareTo(a.userId == community.adminId ? 1 : 0));
+    return members;
+  }
+
+  String _requireUid() {
+    final uid = _uid;
+    if (uid == null || !_cloudReady) {
+      throw StateError('Silakan masuk ke akun terlebih dahulu.');
+    }
+    return uid;
+  }
 
   static const String _prefKeyFriends = 'community_friends_v1';
   static const String _prefKeyCommunities = 'community_list_v1';
-  static const String _prefKeyJoinedCommunities = 'community_joined_ids_v1';
   static const String _prefKeyPosts = 'community_posts_v1';
   static const String _prefKeyComments = 'community_comments_v1';
   static const String _prefKeyChats = 'community_chats_v1';
@@ -62,8 +139,10 @@ class CommunityService {
         _currentUserProfile = UserProfileModel.fromJson(jsonDecode(profileStr));
       } catch (_) {}
     }
-    // Profil contoh lama ('Ahmad Santoso') yang sempat tersimpan dibuat ulang.
-    if (_currentUserProfile?.displayName == 'Ahmad Santoso') {
+    // Profil contoh lama ('Ahmad Santoso') atau milik akun lain dibuat ulang.
+    final uid = _uid;
+    if (_currentUserProfile?.displayName == 'Ahmad Santoso' ||
+        (uid != null && _currentUserProfile?.userId != uid)) {
       _currentUserProfile = null;
     }
     if (_currentUserProfile == null) {
@@ -73,6 +152,14 @@ class CommunityService {
 
     // Seed data default jika belum ada
     await _seedInitialDataIfNeeded(prefs);
+
+    await syncPublicProfile();
+
+    // Komunitas, postingan & komentar sekarang di Firestore: buang data contoh
+    // lama yang pernah tersimpan di perangkat.
+    for (final key in [_prefKeyCommunities, _prefKeyPosts, _prefKeyComments]) {
+      await prefs.remove(key);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -221,73 +308,76 @@ class CommunityService {
   // ─────────────────────────────────────────────────────────────────────────────
   // 2. DATA KOMUNITAS (COMMUNITIES)
   // ─────────────────────────────────────────────────────────────────────────────
+  /// Semua komunitas publik, ditambah komunitas privat yang diikuti pengguna.
   Future<List<CommunityModel>> getAllCommunities() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_prefKeyCommunities);
-    if (data != null) {
-      try {
-        return (jsonDecode(data) as List<dynamic>)
-            .map((e) => CommunityModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (_) {}
+    if (!_cloudReady || _uid == null) return [];
+    final uid = _uid!;
+    try {
+      final snap = await _communities.orderBy('createdAt', descending: true).limit(200).get();
+      return snap.docs
+          .map((d) => CommunityModel.fromJson({...d.data(), 'communityId': d.id}))
+          .where((c) => !c.isPrivate || c.memberIds.contains(uid))
+          .toList();
+    } catch (e) {
+      debugPrint('[CommunityService] Gagal memuat komunitas: $e');
+      return [];
     }
-    return _getDefaultCommunities();
   }
 
   Future<List<CommunityModel>> getJoinedCommunities() async {
+    final uid = _uid;
+    if (uid == null) return [];
     final all = await getAllCommunities();
-    final currentUid = currentUserProfile.userId;
-    return all.where((c) => c.memberIds.contains(currentUid)).toList();
+    return all.where((c) => c.memberIds.contains(uid)).toList();
   }
 
-  Future<void> joinCommunity(String communityId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await getAllCommunities();
-    final index = all.indexWhere((c) => c.communityId == communityId);
-    if (index != -1) {
-      final c = all[index];
-      final currentUid = currentUserProfile.userId;
-      if (!c.memberIds.contains(currentUid)) {
-        final updatedMembers = List<String>.from(c.memberIds)..add(currentUid);
-        all[index] = c.copyWith(
-          memberIds: updatedMembers,
-          memberCount: c.memberCount + 1,
-        );
-        await prefs.setString(_prefKeyCommunities, jsonEncode(all.map((e) => e.toJson()).toList()));
-      }
-    }
-  }
+  Future<void> joinCommunity(String communityId) => _setMembership(communityId, join: true);
 
-  Future<void> leaveCommunity(String communityId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await getAllCommunities();
-    final index = all.indexWhere((c) => c.communityId == communityId);
-    if (index != -1) {
-      final c = all[index];
-      final currentUid = currentUserProfile.userId;
-      final updatedMembers = List<String>.from(c.memberIds)..remove(currentUid);
-      all[index] = c.copyWith(
-        memberIds: updatedMembers,
-        memberCount: (c.memberCount > 1) ? c.memberCount - 1 : 1,
+  Future<void> leaveCommunity(String communityId) => _setMembership(communityId, join: false);
+
+  /// Ubah keanggotaan dalam transaksi, agar jumlah anggota selalu sama dengan
+  /// daftar anggota walau banyak orang bergabung bersamaan.
+  Future<void> _setMembership(String communityId, {required bool join}) async {
+    final uid = _requireUid();
+    final ref = _communities.doc(communityId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      final members = List<String>.from(
+        (snap.data()?['memberIds'] as List<dynamic>? ?? const []).map((e) => e.toString()),
       );
-      await prefs.setString(_prefKeyCommunities, jsonEncode(all.map((e) => e.toJson()).toList()));
-    }
+      final isMember = members.contains(uid);
+      if (join == isMember) return;
+      if (join) {
+        members.add(uid);
+      } else {
+        members.remove(uid);
+      }
+      tx.update(ref, {'memberIds': members, 'memberCount': members.length});
+    });
   }
 
   Future<void> createCommunity(CommunityModel community) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await getAllCommunities();
-    all.insert(0, community);
-    await prefs.setString(_prefKeyCommunities, jsonEncode(all.map((e) => e.toJson()).toList()));
+    final uid = _requireUid();
+    final ref = community.communityId.isNotEmpty
+        ? _communities.doc(community.communityId)
+        : _communities.doc();
+    final data = community.toJson()
+      ..['communityId'] = ref.id
+      ..['adminId'] = uid
+      ..['memberIds'] = [uid]
+      ..['memberCount'] = 1
+      ..['createdAt'] = Timestamp.fromDate(community.createdAt);
+    await ref.set(data);
 
     // Tambah notifikasi
     await addNotification(CommunityNotificationModel(
       notificationId: 'notif_${DateTime.now().millisecondsSinceEpoch}',
-      receiverId: currentUserProfile.userId,
+      receiverId: uid,
       type: NotificationType.communityJoined,
-      senderId: currentUserProfile.userId,
+      senderId: uid,
       senderName: currentUserProfile.displayName,
-      referenceId: community.communityId,
+      referenceId: ref.id,
       message: 'Komunitas "${community.name}" berhasil dibuat!',
     ));
   }
@@ -296,83 +386,75 @@ class CommunityService {
   // 3. POSTINGAN & DISKUSI KOMUNITAS
   // ─────────────────────────────────────────────────────────────────────────────
   Future<List<CommunityPostModel>> getPostsForCommunity(String communityId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_prefKeyPosts);
-    if (data != null) {
-      try {
-        final all = (jsonDecode(data) as List<dynamic>)
-            .map((e) => CommunityPostModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-        final filtered = all.where((p) => p.communityId == communityId).toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return filtered;
-      } catch (_) {}
+    if (!_cloudReady || _uid == null) return [];
+    try {
+      // Tanpa orderBy di query agar tidak perlu composite index; urutkan di sini.
+      final snap = await _posts.where('communityId', isEqualTo: communityId).get();
+      return snap.docs
+          .map((d) => CommunityPostModel.fromJson({...d.data(), 'postId': d.id}))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    } catch (e) {
+      debugPrint('[CommunityService] Gagal memuat postingan: $e');
+      return [];
     }
-    return _getDefaultPosts(communityId);
   }
 
   Future<void> addPost(CommunityPostModel post) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await _getAllPostsRaw(prefs);
-    all.insert(0, post);
-    await prefs.setString(_prefKeyPosts, jsonEncode(all.map((e) => e.toJson()).toList()));
+    final uid = _requireUid();
+    final ref = post.postId.isNotEmpty ? _posts.doc(post.postId) : _posts.doc();
+    final data = post.toJson()
+      ..['postId'] = ref.id
+      ..['userId'] = uid
+      ..['likes'] = <String>[]
+      ..['commentCount'] = 0
+      ..['createdAt'] = Timestamp.fromDate(post.createdAt);
+    await ref.set(data);
   }
 
   Future<void> toggleLikePost(String postId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final all = await _getAllPostsRaw(prefs);
-    final index = all.indexWhere((p) => p.postId == postId);
-    if (index != -1) {
-      final p = all[index];
-      final currentUid = currentUserProfile.userId;
-      final updatedLikes = List<String>.from(p.likes);
-      if (updatedLikes.contains(currentUid)) {
-        updatedLikes.remove(currentUid);
-      } else {
-        updatedLikes.add(currentUid);
-      }
-      all[index] = p.copyWith(likes: updatedLikes);
-      await prefs.setString(_prefKeyPosts, jsonEncode(all.map((e) => e.toJson()).toList()));
-    }
+    final uid = _requireUid();
+    final ref = _posts.doc(postId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (!snap.exists) return;
+      final likes = (snap.data()?['likes'] as List<dynamic>? ?? const []).map((e) => e.toString());
+      tx.update(ref, {
+        'likes': likes.contains(uid)
+            ? FieldValue.arrayRemove([uid])
+            : FieldValue.arrayUnion([uid]),
+      });
+    });
   }
 
   Future<List<CommunityCommentModel>> getCommentsForPost(String postId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_prefKeyComments);
-    if (data != null) {
-      try {
-        final all = (jsonDecode(data) as List<dynamic>)
-            .map((e) => CommunityCommentModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-        return all.where((c) => c.postId == postId).toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      } catch (_) {}
+    if (!_cloudReady || _uid == null) return [];
+    try {
+      final snap = await _comments.where('postId', isEqualTo: postId).get();
+      return snap.docs
+          .map((d) => CommunityCommentModel.fromJson({...d.data(), 'commentId': d.id}))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    } catch (e) {
+      debugPrint('[CommunityService] Gagal memuat komentar: $e');
+      return [];
     }
-    return _getDefaultComments(postId);
   }
 
+  /// Simpan komentar dan naikkan jumlah komentar postingan dalam satu batch.
   Future<void> addComment(CommunityCommentModel comment) async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_prefKeyComments);
-    List<CommunityCommentModel> allComments = [];
-    if (data != null) {
-      try {
-        allComments = (jsonDecode(data) as List<dynamic>)
-            .map((e) => CommunityCommentModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (_) {}
-    }
-    allComments.add(comment);
-    await prefs.setString(_prefKeyComments, jsonEncode(allComments.map((e) => e.toJson()).toList()));
-
-    // Perbarui jumlah komentar di postingan
-    final allPosts = await _getAllPostsRaw(prefs);
-    final postIndex = allPosts.indexWhere((p) => p.postId == comment.postId);
-    if (postIndex != -1) {
-      final p = allPosts[postIndex];
-      allPosts[postIndex] = p.copyWith(commentCount: p.commentCount + 1);
-      await prefs.setString(_prefKeyPosts, jsonEncode(allPosts.map((e) => e.toJson()).toList()));
-    }
+    final uid = _requireUid();
+    final ref = comment.commentId.isNotEmpty
+        ? _comments.doc(comment.commentId)
+        : _comments.doc();
+    final data = comment.toJson()
+      ..['commentId'] = ref.id
+      ..['userId'] = uid
+      ..['createdAt'] = Timestamp.fromDate(comment.createdAt);
+    final batch = _db.batch()
+      ..set(ref, data)
+      ..update(_posts.doc(comment.postId), {'commentCount': FieldValue.increment(1)});
+    await batch.commit();
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -466,18 +548,6 @@ class CommunityService {
   // ─────────────────────────────────────────────────────────────────────────────
   // HELPER & DEFAULT SEED DATA (Sesuai Screenshot Figma)
   // ─────────────────────────────────────────────────────────────────────────────
-  Future<List<CommunityPostModel>> _getAllPostsRaw(SharedPreferences prefs) async {
-    final data = prefs.getString(_prefKeyPosts);
-    if (data != null) {
-      try {
-        return (jsonDecode(data) as List<dynamic>)
-            .map((e) => CommunityPostModel.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (_) {}
-    }
-    return _getDefaultPosts('comm_01');
-  }
-
   Future<void> _updateConversation({
     required String chatId,
     required String otherUserId,
@@ -527,12 +597,6 @@ class CommunityService {
       await prefs.setString(
         _prefKeyFriends,
         jsonEncode(_getDefaultFriends().map((e) => e.toJson()).toList()),
-      );
-    }
-    if (!prefs.containsKey(_prefKeyCommunities)) {
-      await prefs.setString(
-        _prefKeyCommunities,
-        jsonEncode(_getDefaultCommunities().map((e) => e.toJson()).toList()),
       );
     }
     if (!prefs.containsKey(_prefKeyNotifications)) {
@@ -608,124 +672,6 @@ class CommunityService {
         bio: 'Pecinta majelis ilmu dan hadits',
         isOnline: false,
         lastActive: DateTime.now().subtract(const Duration(hours: 2)),
-      ),
-    ];
-  }
-
-  List<CommunityModel> _getDefaultCommunities() {
-    final currentUid = currentUserProfile.userId;
-    return [
-      CommunityModel(
-        communityId: 'comm_01',
-        name: '7 Ukhti, 1 Langkah Kebaikan',
-        description: 'Komunitas akhwat pejuang kebaikan, saling mengingatkan dalam tilawah dan sedekah harian.',
-        category: 'Al-Qur\'an',
-        isPrivate: true,
-        adminId: 'user_fatimah',
-        memberCount: 71,
-        rules: 'Khusus akhwat, menjaga adab berbicara Islami, dan tidak membagikan konten di luar tema dakwah.',
-        memberIds: [currentUid, 'user_fatimah', 'user_alya', 'user_naila', 'user_hana'],
-      ),
-      CommunityModel(
-        communityId: 'comm_02',
-        name: 'Ayo Dhuha',
-        description: 'Dhuha kecil, manfaatnya besar. Saling mengingatkan dan menyemangati sholat Dhuha setiap pagi.',
-        category: 'Dhuha',
-        isPrivate: false,
-        adminId: 'user_maulana',
-        memberCount: 21,
-        rules: 'Saling menyapa di waktu Dhuha, berbagi motivasi ibadah pagi.',
-        memberIds: [currentUid, 'user_maulana', 'user_bagus', 'user_ikhsan'],
-      ),
-      CommunityModel(
-        communityId: 'comm_03',
-        name: 'Grup Pecinta Tahlil',
-        description: 'Ruang silaturahmi zikir bersama dan doa keberkahan untuk orang tua dan keluarga.',
-        category: 'Kajian Islam',
-        isPrivate: true,
-        adminId: 'user_rayyan',
-        memberCount: 50,
-        rules: 'Menjaga ukhuwah dan saling mendoakan keselamatan umat.',
-        memberIds: [currentUid, 'user_rayyan', 'user_ikhsan'],
-      ),
-      CommunityModel(
-        communityId: 'comm_04',
-        name: 'Komunitas Pecinta Al-Qur\'an',
-        description: 'Khatam bersama, tadabbur ayat, dan bimbingan tajwid bersama ustadz dan sahabat quran.',
-        category: 'Al-Qur\'an',
-        isPrivate: false,
-        adminId: 'admin_center',
-        memberCount: 120,
-        rules: 'Fokus tilawah, murojaah hafalan, dan menjaga kesucian Al-Quran.',
-        memberIds: [currentUid, 'user_maulana', 'user_fatimah'],
-      ),
-      CommunityModel(
-        communityId: 'comm_05',
-        name: 'Grup Pecinta Tahajud',
-        description: 'Alarm sepertiga malam terakhir, bangkit bermunajat kepada Allah SWT.',
-        category: 'Tahajud',
-        isPrivate: false,
-        adminId: 'admin_center',
-        memberCount: 85,
-        rules: 'Saling membangunkan di jam 03:00 dini hari untuk qiyamullail.',
-        memberIds: [currentUid, 'user_ikhsan', 'user_bagus'],
-      ),
-      CommunityModel(
-        communityId: 'comm_06',
-        name: 'Muslim Produktif',
-        description: 'Menggabungkan ibadah terbaik dan kerja profesional demi keberkahan dunia akhirat.',
-        category: 'Muslim Produktif',
-        isPrivate: false,
-        adminId: 'admin_center',
-        memberCount: 94,
-        rules: 'Berbagi tips time management Islami, buku bermanfaat, dan motivasi kerja.',
-        memberIds: [currentUid, 'user_maulana'],
-      ),
-    ];
-  }
-
-  List<CommunityPostModel> _getDefaultPosts(String communityId) {
-    return [
-      CommunityPostModel(
-        postId: 'post_01',
-        communityId: communityId,
-        userId: 'user_maulana',
-        userName: 'Maulana Adiatma',
-        content: 'Alhamdulillah, target tilawah 1 juz hari ini telah selesai di Surah Al-Kahfi. Jangan lupa perbanyak sholawat di hari yang berkah ini ya sahabat! 🌿',
-        likes: ['my_user_001', 'user_fatimah', 'user_bagus'],
-        commentCount: 4,
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-      ),
-      CommunityPostModel(
-        postId: 'post_02',
-        communityId: communityId,
-        userId: 'user_fatimah',
-        userName: 'Fatimah Dwi Fitri',
-        content: '“Barangsiapa yang menempuh jalan untuk menuntut ilmu, maka Allah mudahkan jalannya menuju surga.” (HR. Muslim). Semangat kajian nanti malam jam 20.00 WIB ya ikhwah!',
-        likes: ['my_user_001', 'user_alya'],
-        commentCount: 2,
-        createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-      ),
-    ];
-  }
-
-  List<CommunityCommentModel> _getDefaultComments(String postId) {
-    return [
-      CommunityCommentModel(
-        commentId: 'comm_c1',
-        postId: postId,
-        userId: 'user_fatimah',
-        userName: 'Fatimah Dwi Fitri',
-        content: 'Masya Allah tabarakallah, semoga kita senantiasa istiqomah!',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 40)),
-      ),
-      CommunityCommentModel(
-        commentId: 'comm_c2',
-        postId: postId,
-        userId: 'user_bagus',
-        userName: 'Bagus Harimurti',
-        content: 'Aamiin ya Rabbal alamin. Terima kasih atas pengingatnya saudaraku.',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 25)),
       ),
     ];
   }

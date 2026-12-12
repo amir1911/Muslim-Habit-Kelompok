@@ -47,6 +47,13 @@ class AuthService {
       if (displayName != null && displayName.isNotEmpty) {
         await userCredential.user?.updateDisplayName(displayName);
       }
+      // Kirim email verifikasi seperti aplikasi pada umumnya. Gagal kirim
+      // (mis. kuota) tidak membatalkan pendaftaran.
+      try {
+        await userCredential.user?.sendEmailVerification();
+      } catch (e) {
+        debugPrint('Gagal mengirim email verifikasi: $e');
+      }
       return userCredential;
     } on FirebaseAuthException {
       rethrow;
